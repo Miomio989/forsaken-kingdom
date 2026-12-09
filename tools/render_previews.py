@@ -7,6 +7,8 @@ and exponential chasm fog, writing dev preview screenshots to ./visual-preview/.
 """
 from __future__ import annotations
 import json, math, os, time
+from multiprocessing import Pool
+from scipy import ndimage as ndi
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -14,6 +16,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DATA_PATH = os.path.join(ROOT, "data", "level_01.json")
 TEX_DIR = os.path.join(ROOT, "assets", "textures")
 PREV_DIR = os.path.join(ROOT, "visual-preview")
+SPR_DIR = os.path.join(ROOT, "assets", "sprites")
 
 
 def load_textures(batches: dict, sky_name: str):
@@ -24,6 +27,16 @@ def load_textures(batches: dict, sky_name: str):
         tex[name] = arr
     sky = np.asarray(Image.open(os.path.join(TEX_DIR, f"{sky_name}.png")).convert("RGB"), dtype=np.float32) / 255.0
     return tex, sky
+
+
+def load_sprites():
+    with open(os.path.join(SPR_DIR, "props", "props.json"), "r", encoding="utf-8") as f:
+        pm = json.load(f)
+    arrs = {n: np.asarray(Image.open(os.path.join(SPR_DIR, "props", m["file"])).convert("RGBA"), np.float32) / 255.0 for n, m in pm.items()}
+    with open(os.path.join(SPR_DIR, "weapons", "weapons.json"), "r", encoding="utf-8") as f:
+        wm = json.load(f)
+    wimgs = {n: Image.open(os.path.join(SPR_DIR, "weapons", m["file"])).convert("RGBA") for n, m in wm.items()}
+    return pm, arrs, wm, wimgs
 
 
 def clip_tri_near(v0, v1, v2, z_near=0.18):
@@ -62,7 +75,7 @@ def clip_tri_near(v0, v1, v2, z_near=0.18):
 
 def render_vista(level: dict, textures: dict, sky: np.ndarray,
                  eye: tuple[float, float, float], yaw: float, pitch: float,
-                 out_path: str, title: str, W: int = 1366, H: int = 768):
+                 out_path: str, title: str, W: int = 1366, H: int = 768, props=None, sprites=None, weapon=None):
     t0 = time.time()
     fov_y = math.radians(74.0)
     fy = (H * 0.5) / math.tan(fov_y * 0.5)
@@ -239,49 +252,110 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
                 zbuf[gy, gx] = z_pix
                 fb[gy, gx] = final_c
 
+    # 3. Prop sprites: Doom-style screen-aligned billboards (same placement / tint / fog as the GL renderer)
+    if props and sprites:
+        pmeta, parrs = sprites[0], sprites[1]
+        items = []
+        for pr in props:
+            if pr["type"] not in pmeta:
+                continue
+            zc0 = float((np.array([pr["x"], pr["y"], pr["z"]], np.float32) - eye_v) @ fwd)
+            if 0.6 < zc0 < 110.0:
+                items.append((zc0, pr))
+        items.sort(key=lambda t: -t[0])
+
+        def proj(px, py, pz):
+            r = np.array([px, py, pz], np.float32) - eye_v
+            z = float(r @ fwd)
+            return cx + float(r @ right) / z * fx, cy - float(r @ up) / z * fy
+
+        for zc0, pr in items:
+            m = pmeta[pr["type"]]; ppm = m["ppm"]
+            w_m, h_m = m["frame_w"] / ppm, m["frame_h"] / ppm
+            top = pr["y"] + m["ref_px"] / ppm; bot = top - h_m
+            xt, yt = proj(pr["x"], top, pr["z"]); xb, yb = proj(pr["x"], bot, pr["z"])
+            half = w_m * 0.5 * fx / zc0
+            x0 = int(max(0, math.floor(xb - half))); x1 = int(min(W - 1, math.ceil(xb + half)))
+            y0 = int(max(0, math.floor(min(yt, yb)))); y1 = int(min(H - 1, math.ceil(max(yt, yb))))
+            if x0 >= x1 or y0 >= y1 or abs(yb - yt) < 2:
+                continue
+            xs_ = np.arange(x0, x1 + 1, dtype=np.float32)[None, :] + 0.5
+            ys_ = np.arange(y0, y1 + 1, dtype=np.float32)[:, None] + 0.5
+            u = (xs_ - (xb - half)) / (2 * half); v = (ys_ - yt) / (yb - yt + 1e-6)
+            shp = (y1 - y0 + 1, x1 - x0 + 1)
+            ok = (np.broadcast_to(u, shp) >= 0) & (np.broadcast_to(u, shp) < 1) & (np.broadcast_to(v, shp) >= 0) & (np.broadcast_to(v, shp) < 1) & (zc0 < zbuf[y0:y1 + 1, x0:x1 + 1])
+            if not ok.any():
+                continue
+            U = np.broadcast_to(u, shp)[ok]; V = np.broadcast_to(v, shp)[ok]
+            n = m["frames"]; fr = int(pr.get("phase", 0.0) * n) % n
+            sxp = fr * m["frame_w"] + U * (m["frame_w"] - 1); syp = V * (m["frame_h"] - 1)
+            arr = parrs[pr["type"]]
+            smp = np.stack([ndi.map_coordinates(arr[..., c], [syp, sxp], order=1, mode="nearest") for c in range(4)], -1)
+            a = smp[:, 3]
+            tint = np.array(pr.get("tint", [1, 1, 1]), np.float32)
+            col = smp[:, :3] * tint[None, :]
+            ff = math.exp(-((fog_density * zc0) ** 2))
+            col = col * ff + fog_col[None, :] * (1 - ff)
+            gy, gx = np.nonzero(ok)
+            gy = gy + y0; gx = gx + x0
+            fb[gy, gx] = fb[gy, gx] * (1 - a[:, None]) + col * a[:, None]
+
     # Tone-polish + save 1366x768 crisp PNG with subtle MBSE studio caption bar at bottom-left
     img_u8 = np.clip(np.round(fb * 255.0), 0, 255).astype(np.uint8)
     im = Image.fromarray(img_u8, mode="RGB")
+    if weapon and sprites:                      # first-person weapon sprite exactly as composited by the HUD
+        wn, wi = weapon; wmeta = sprites[2][wn]; fw, fh = wmeta["frame_w"], wmeta["frame_h"]
+        rr, cc = divmod(wi, wmeta["cols"])
+        frm = sprites[3][wn].crop((cc * fw, rr * fh, (cc + 1) * fw, (rr + 1) * fh)).resize((int(H * fw / fh), H), Image.LANCZOS)
+        im = im.convert("RGBA"); im.alpha_composite(frm, ((W - frm.width) // 2, 0)); im = im.convert("RGB")
     draw = ImageDraw.Draw(im, "RGBA")
     draw.rectangle([18, 16, 560, 56], fill=(12, 14, 22, 185), outline=(188, 144, 62, 220), width=2)
-    draw.text((32, 28), f"FORSAKEN KINGDOM (v0.00.00.00.1) | {title}", fill=(244, 214, 142, 255))
+    draw.text((32, 28), f"FORSAKEN KINGDOM (v0.00.00.00.2) | {title}", fill=(244, 214, 142, 255))
     im.save(out_path, "PNG", optimize=True)
     print(f"Rendered {os.path.basename(out_path)} ({W}x{H}) in {time.time() - t0:.2f}s")
 
 
-def main():
-    with open(DATA_PATH, "r", encoding="utf-8") as f:
-        level = json.load(f)
-    textures, sky = load_textures(level["batches"], level["meta"]["skybox"])
+_G = {}
 
+
+def _init():
+    with open(DATA_PATH, "r", encoding="utf-8") as f:
+        lv = json.load(f)
+    tx, sky = load_textures(lv["batches"], lv["meta"]["skybox"])
+    _G.update(level=lv, tex=tx, sky=sky, spr=load_sprites())
+
+
+def _job(a):
+    fname, title, eye, yaw, pitch, weapon = a
+    render_vista(_G["level"], _G["tex"], _G["sky"], eye, yaw, pitch, os.path.join(PREV_DIR, fname), title,
+                 props=_G["level"].get("props"), sprites=_G["spr"], weapon=weapon)
+    return fname
+
+
+def main():
     vistas = [
-        ("05_vista_citadel_courtyard.png",
-         "Citadel Inner Yard -> Grand Cathedral & Chasm Viaduct",
-         (0.0, 2.0, 12.2), 0.0, 0.08),
-        ("06_vista_crimson_cathedral.png",
-         "Temple I: Grand Cathedral of the Crimson Star (Grand Hall)",
-         (0.0, 3.6, -32.0), 0.0, 0.11),
-        ("07_vista_molten_temple.png",
-         "Temple III: Temple of the Molten Maw (Lava Crucible)",
-         (34.5, 2.2, 0.0), math.pi / 2.0, 0.06),
-        ("08_vista_azure_sanctum.png",
-         "Temple II: Sanctum of the Azure Tide (Open-Oculus Water Temple)",
-         (-34.8, 2.4, 3.5), -math.pi * 0.56, 0.06),
-        ("09_vista_chasm_viaducts_towers.png",
-         "Bastion Parapet -> Sky-Bridge, Gargoyle Spire & Bottomless Chasm",
-         (-39.0, 10.2, -31.5), 1.05, -0.09),
-        ("10_vista_dungeon_and_crypt.png",
-         "Temple V: Crypt-Temple of the Twin Knights (Subterranean Dungeon)",
-         (12.2, -3.1, 46.0), math.pi / 2.0, 0.06),
-        ("11_vista_cloister_yard.png",
-         "Temple IV: Cloister of the Overgrown Vault (Mossy Inner Yard)",
-         (-22.0, 2.0, 36.2), math.pi, 0.05),
-        ("12_vista_dungeon_corridor.png",
-         "Vaulted Dungeon Corridors & Raised Portcullis Passage (Y=-5m)",
-         (0.0, -3.1, 29.8), math.pi, 0.03),
+        ("05_vista_citadel_courtyard.png", "Citadel Inner Yard: gargoyle braziers, barrels & serpent torches | Staff strike",
+         (0.0, 2.0, 12.2), 0.0, 0.08, ("staff", 6)),
+        ("06_vista_crimson_cathedral.png", "Temple I: Grand Cathedral of the Crimson Star | twisted columns & chandeliers | Wand",
+         (0.0, 3.6, -32.0), 0.0, 0.11, ("wand", 0)),
+        ("07_vista_molten_temple.png", "Temple III: Temple of the Molten Maw (Lava Crucible) | Crossbow",
+         (34.5, 2.2, 0.0), math.pi / 2.0, 0.06, ("crossbow", 0)),
+        ("08_vista_azure_sanctum.png", "Temple II: Sanctum of the Azure Tide (Open-Oculus Water Temple) | Staff",
+         (-34.8, 2.4, 3.5), -math.pi * 0.56, 0.06, ("staff", 0)),
+        ("09_vista_chasm_viaducts_towers.png", "Bastion Parapet -> Sky-Bridge, Gargoyle Spire & Bottomless Chasm | Wand fire",
+         (-39.0, 10.2, -31.5), 1.05, -0.09, ("wand", 5)),
+        ("10_vista_dungeon_and_crypt.png", "Temple V: Crypt-Temple of the Twin Knights | stalagmites & braziers | Crossbow release",
+         (12.2, -3.1, 46.0), math.pi / 2.0, 0.06, ("crossbow", 4)),
+        ("11_vista_cloister_yard.png", "Temple IV: Cloister of the Overgrown Vault (Mossy Inner Yard) | Staff",
+         (-22.0, 2.0, 36.2), math.pi, 0.05, ("staff", 1)),
+        ("12_vista_dungeon_corridor.png", "Vaulted Dungeon Corridors, censers & barrels (Y=-5m) | Wand",
+         (0.0, -3.1, 29.8), math.pi, 0.03, ("wand", 1)),
+        ("13_vista_obsidian_tower_and_viaduct.png", "Obsidian Obelisk Belfry: round buttress turrets, string courses & viaduct arches",
+         (24.0, 9.0, 14.0), 3 * math.pi / 4, 0.05, None),
     ]
-    for fname, title, eye, yaw, pitch in vistas:
-        render_vista(level, textures, sky, eye, yaw, pitch, os.path.join(PREV_DIR, fname), title)
+    with Pool(4, initializer=_init) as pool:
+        for name in pool.imap_unordered(_job, vistas):
+            print("done", name, flush=True)
 
 
 if __name__ == "__main__":

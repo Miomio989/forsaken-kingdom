@@ -223,7 +223,7 @@ def place_props(lb, seed=7):
     yard = [0.2]
     for (x, z) in ((-7, 7), (7, 7), (-7, -5), (7, -5)): floor_prop("brazier_gargoyle", x, z, yard)
     for (x, z) in ((-13.2, 12.4), (-12.3, 13.2), (-13.4, 13.7), (13.0, 12.6), (12.1, 13.4)): floor_prop("barrel_banded", x, z, yard)
-    for (x, z) in ((-11, 0), (11, 0)): floor_prop("column_twisted", x, z, yard)
+    for (x, z) in ((-11, 5.8), (11, 5.8), (-11, -5.8), (11, -5.8)): floor_prop("column_twisted", x, z, yard)   # keep the E/W viaduct gates (|z|<3.5) clear
     for (x, z) in ((-3.5, -13), (3.5, -13), (-3.5, 13.5), (3.5, 13.5)): floor_prop("torch_serpent", x, z, yard)
     # --- Grand Cathedral
     cath = [1.6]
