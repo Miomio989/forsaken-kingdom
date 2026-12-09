@@ -2,6 +2,7 @@
 
 v0.00.00.00.1:
 - [Update 1] Established project scaffolding (requirements, asset/engine/tools layout) and built the MBSE Vector-to-Painterly CG Texture Foundry (SVG 2.0 vector architecture + 2x supersampled resvg rasterization + seamless multi-octave fBm/Voronoi normal-mapped painterly shading). Generated Batch 1 core masonry, timber-plaster, mossy stone, riveted iron, trident crest, reinforced oak door, carved sandstone, and structural floor textures at 512x512 with dev preview sheet (`visual-preview/01_stone_masonry_sheet.png`).
+- [Update 2] Completed full 37-asset high-resolution texture suite (512x512 seamless walls/flats + 2048x1024 seamless Doom2-style panoramic storm skybox `sky_storm_panorama.png`), covering ornate crimson/cobalt trident banners, luminous antique stained glass windows (`wall_stained_glass_arch`, `wall_stained_glass_eye`), sculptural reliefs (gargoyle skull & serpents, hooded guardian alcove, obsidian skull furnace, twin charging knights, chained winged demon, mossy gargoyle temple), transparent spiked iron portcullis, imperial chaos-star carpet, trident & bronze-inlaid stone floors, glowing magma lava, rippling cobalt water, and runestone paving. Added catalog sheets `visual-preview/02_ornate_walls_catalog.png` and `visual-preview/03_flats_and_sky_catalog.png`.
 ---
 
 [The work guidelines are crucial; study them thoroughly before even considering starting any work or project-related reasoning.] **[工作指南至關重要；在考慮開始任何工作或專案相關推理之前，請先徹底研讀。]**
