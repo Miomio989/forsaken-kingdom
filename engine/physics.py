@@ -32,6 +32,12 @@ class PlayerState:
     spawn_pos: tuple[float, float, float] = (0.0, 0.0, 10.5)
     spawn_yaw: float = 0.0
     spawn_pitch: float = 0.04
+    # Doom-style momentum (map units / tic), tic clock & view bob
+    mx: float = 0.0
+    mz: float = 0.0
+    tic_acc: float = 0.0
+    tics: int = 0
+    bob_units: float = 0.0
 
 
 class PhysicsWorld:
@@ -43,9 +49,15 @@ class PhysicsWorld:
     STEP_HEIGHT = 0.58
     GRAVITY = -21.0
     JUMP_VEL = 8.4
-    WALK_SPEED = 7.0
-    SPRINT_SPEED = 11.4
-    CROUCH_SPEED = 3.8
+    # --- Doom II movement model (35 Hz tics, original command magnitudes & friction) ---
+    TICRATE = 35.0
+    TIC = 1.0 / 35.0
+    UNIT = 0.0245          # metres per Doom map unit (walk ~7.1 m/s, run ~14.3 m/s)
+    WALK_FWD, RUN_FWD = 25.0, 50.0
+    WALK_SIDE, RUN_SIDE = 24.0, 40.0
+    FRICTION = 0.90625     # 0xE800 / 0x10000
+    STOPSPEED = 0.0625
+    MAXMOVE = 30.0
 
     def __init__(self, level_data: dict):
         self.meta = level_data["meta"]
@@ -89,7 +101,7 @@ class PhysicsWorld:
 
     def respawn(self, player: PlayerState):
         player.x, player.y, player.z = player.spawn_pos
-        player.vx = player.vy = player.vz = 0.0
+        player.vx = player.vy = player.vz = 0.0; player.mx = player.mz = 0.0
         player.yaw = player.spawn_yaw
         player.pitch = player.spawn_pitch
         player.on_ground = True
@@ -108,7 +120,7 @@ class PhysicsWorld:
             player.z = float(vp[2])
             player.yaw = float(z.get("view_yaw", 0.0))
             player.pitch = float(z.get("view_pitch", 0.0))
-            player.vx = player.vy = player.vz = 0.0
+            player.vx = player.vy = player.vz = 0.0; player.mx = player.mz = 0.0
             player.dead = False
             player.death_timer = 0.0
             player.chasm_fade = 0.0
@@ -174,32 +186,30 @@ class PhysicsWorld:
                 self.respawn(player)
             return
 
-        # Smooth crouch eye transition
-        player.crouching = crouch
-        target_eye = self.CROUCH_EYE if crouch else self.STAND_EYE
-        player.eye_offset += (target_eye - player.eye_offset) * min(1.0, dt * 14.0)
-        p_height = self.CROUCH_HEIGHT if crouch else self.STAND_HEIGHT
-
-        # Horizontal desired velocity from camera yaw (yaw=0 -> forward = (0, -1))
-        fwd_x = math.sin(player.yaw)
-        fwd_z = -math.cos(player.yaw)
-        right_x = math.cos(player.yaw)
-        right_z = math.sin(player.yaw)
-
-        wish_x = fwd_x * move_fwd + right_x * move_right
-        wish_z = fwd_z * move_fwd + right_z * move_right
-        wlen = math.hypot(wish_x, wish_z)
-        if wlen > 1e-4:
-            wish_x /= wlen
-            wish_z /= wlen
-        speed = self.CROUCH_SPEED if crouch else (self.SPRINT_SPEED if sprint else self.WALK_SPEED)
-        accel = 14.0 if player.on_ground else 4.5
-        player.vx += (wish_x * speed - player.vx) * min(1.0, dt * accel)
-        player.vz += (wish_z * speed - player.vz) * min(1.0, dt * accel)
-
-        if jump and player.on_ground:
-            player.vy = self.JUMP_VEL
-            player.on_ground = False
+        # --- Doom II movement: no jump / crouch; momentum thrust + friction evaluated per 35 Hz tic ---
+        player.crouching = False
+        player.eye_offset = self.STAND_EYE
+        p_height = self.STAND_HEIGHT
+        fwd_x, fwd_z = math.sin(player.yaw), -math.cos(player.yaw)
+        right_x, right_z = math.cos(player.yaw), math.sin(player.yaw)
+        fm = move_fwd * (self.RUN_FWD if sprint else self.WALK_FWD)
+        sm = move_right * (self.RUN_SIDE if sprint else self.WALK_SIDE)
+        player.tic_acc += dt
+        while player.tic_acc >= self.TIC:
+            player.tic_acc -= self.TIC
+            player.tics += 1
+            if player.on_ground:
+                # friction then P_Thrust (momentum += cmd * 2048 / 65536)
+                player.mx = player.mx * self.FRICTION + (fwd_x * fm + right_x * sm) / 32.0
+                player.mz = player.mz * self.FRICTION + (fwd_z * fm + right_z * sm) / 32.0
+                if fm == 0.0 and sm == 0.0 and abs(player.mx) < self.STOPSPEED and abs(player.mz) < self.STOPSPEED:
+                    player.mx = player.mz = 0.0
+                sp = math.hypot(player.mx, player.mz)
+                if sp > self.MAXMOVE:
+                    player.mx *= self.MAXMOVE / sp
+                    player.mz *= self.MAXMOVE / sp
+        player.vx = player.mx * self.UNIT * self.TICRATE
+        player.vz = player.mz * self.UNIT * self.TICRATE
 
         # Gravity
         player.vy = max(player.vy + self.GRAVITY * dt, -36.0)
@@ -224,7 +234,7 @@ class PhysicsWorld:
                         stepped = True
                         break
             if not stepped:
-                player.vx = 0.0
+                player.vx = 0.0; player.mx = 0.0
 
         # --- Horizontal Move Z with smooth stair step-up ---
         nz = player.z + player.vz * dt
@@ -240,7 +250,7 @@ class PhysicsWorld:
                         stepped = True
                         break
             if not stepped:
-                player.vz = 0.0
+                player.vz = 0.0; player.mz = 0.0
 
         # --- Vertical Move Y (floor landing & ceiling clamp) ---
         ny = player.y + player.vy * dt
@@ -277,14 +287,12 @@ class PhysicsWorld:
             else:
                 player.y = ny
 
-        # Subtle Quake/Heretic view head-bob while walking on ground
-        horiz_speed = math.hypot(player.vx, player.vz)
-        if player.on_ground and horiz_speed > 0.4:
-            player.bob_phase += dt * (9.5 if sprint else 7.2)
-            target_amp = 0.055 if sprint else 0.036
-        else:
-            target_amp = 0.0
-        player.bob_amp += (target_amp - player.bob_amp) * min(1.0, dt * 10.0)
+        # Doom view bob: bob = min(16, |momentum|^2 / 4) map units; view offset = bob/2 * sin(2*pi*tic/20)
+        m2 = player.mx * player.mx + player.mz * player.mz
+        bob_u = min(16.0, m2 / 4.0) if player.on_ground else 0.0
+        player.bob_units += (bob_u - player.bob_units) * min(1.0, dt * 14.0)
+        player.bob_phase = (player.tics + player.tic_acc / self.TIC) * (2.0 * math.pi / 20.0)
+        player.bob_amp = player.bob_units * 0.5 * self.UNIT
 
         # Bottomless chasm mist fade & lethal fall detection!
         if player.y < self.chasm_fog_start_y:

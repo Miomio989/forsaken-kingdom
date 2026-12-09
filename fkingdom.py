@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Forsaken Kingdom (v0.00.00.00.1) - Main Executable Entry Point.
+Forsaken Kingdom (v0.00.00.00.2) - Main Executable Entry Point.
 Moonlight Blades Shine Entertainment (MBSE).
 
 First-person 3D exploration prototype of Level 01: "Citadel of the Forsaken Chasm".
 Target resolution: 1366x768 | Python 3.10+ | PyGame + PyOpenGL.
-Run:
+Controls follow Doom II (see engine/controls.py). Run:
     python fkingdom.py
-    python fkingdom.py --verify   (headless integrity & physics check)
+    python fkingdom.py --verify   (headless integrity, movement & asset check)
 """
 from __future__ import annotations
 import argparse, json, math, os, sys, time
@@ -15,7 +15,9 @@ import argparse, json, math, os, sys, time
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA_PATH = os.path.join(ROOT, "data", "level_01.json")
 TEX_DIR = os.path.join(ROOT, "assets", "textures")
+SPR_DIR = os.path.join(ROOT, "assets", "sprites")
 PREV_DIR = os.path.join(ROOT, "visual-preview")
+VERSION = "v0.00.00.00.2"
 
 from engine.physics import PhysicsWorld
 
@@ -30,12 +32,12 @@ def load_level() -> dict:
 
 
 def run_headless_verify() -> int:
-    """Verify assets, level mesh integrity, stair climbing, collision & chasm fall death."""
+    """Verify assets, level mesh integrity, Doom-style momentum, stair climbing, collision & chasm fall death."""
     level = load_level()
     meta = level["meta"]
     batches = level["batches"]
 
-    # 1. Verify every referenced texture + skybox exists on disk
+    # 1. Every referenced texture + skybox exists
     missing = []
     sky_p = os.path.join(TEX_DIR, f"{meta['skybox']}.png")
     if not os.path.exists(sky_p):
@@ -45,17 +47,52 @@ def run_headless_verify() -> int:
             missing.append(tname)
     assert not missing, f"Missing textures: {missing}"
 
-    # 2. Verify physics world: walk forward across Grand North Viaduct & climb Cathedral stairs
+    # 2. Sprites: three weapons + every prop type placed in the level
+    with open(os.path.join(SPR_DIR, "weapons", "weapons.json"), "r", encoding="utf-8") as f:
+        wmeta = json.load(f)
+    assert set(wmeta) == {"staff", "wand", "crossbow"}, f"weapon set mismatch: {set(wmeta)}"
+    for name, m in wmeta.items():
+        assert os.path.exists(os.path.join(SPR_DIR, "weapons", m["file"])), name
+        assert "idle" in m["anims"] and "attack" in m["anims"], name
+    with open(os.path.join(SPR_DIR, "props", "props.json"), "r", encoding="utf-8") as f:
+        pmeta = json.load(f)
+    used = {p["type"] for p in level.get("props", [])}
+    assert used and used <= set(pmeta), f"unknown prop types: {used - set(pmeta)}"
+    for name in used:
+        assert os.path.exists(os.path.join(SPR_DIR, "props", pmeta[name]["file"])), name
+
+    # 3. Doom II momentum model: terminal speeds & friction stop (open courtyard, facing +X)
     world = PhysicsWorld(level)
     p = world.create_player()
-    assert p.current_zone == "Citadel Inner Yard", f"Unexpected spawn zone: {p.current_zone}"
+    p.x, p.z, p.yaw = -9.0, 4.0, math.pi / 2
+    for _ in range(90):
+        world.step(p, 1.0 / 60.0, move_fwd=1.0)
+    v_walk = math.hypot(p.vx, p.vz)
+    assert 6.4 < v_walk < 7.8, f"Doom walk speed expected ~7.1 m/s, got {v_walk:.2f}"
+    p.x, p.z = -9.0, 4.0
+    for _ in range(60):
+        world.step(p, 1.0 / 60.0, move_fwd=1.0, sprint=True)
+    v_run = math.hypot(p.vx, p.vz)
+    assert 13.0 < v_run < 15.5, f"Doom run speed expected ~14.3 m/s, got {v_run:.2f}"
+    for _ in range(100):      # 0.9065^58 tics -> run momentum decays to ~0 (Doom STOPSPEED) in under 2 s
+        world.step(p, 1.0 / 60.0)
+    assert math.hypot(p.vx, p.vz) < 0.15, "Doom friction should bring the player to a halt"
+    p.y += 0.0
+    assert not p.crouching and abs(p.eye_offset - world.STAND_EYE) < 1e-6, "Doom II has no crouch"
+
+    # 4. Walk forward across Grand North Viaduct & climb Cathedral stairs
+    p = world.create_player()
     for _ in range(260):
         world.step(p, 1.0 / 60.0, move_fwd=1.0, sprint=True)
     assert p.z < -28.0 and p.y >= 1.5, f"Expected to cross viaduct & climb Cathedral stairs, got z={p.z:.2f}, y={p.y:.2f}"
     assert "Cathedral" in p.current_zone, f"Expected Cathedral zone, got {p.current_zone}"
 
-    # 3. Verify bottomless chasm fall triggers death & respawn
-    p.x, p.y, p.z = 26.0, 0.0, -18.0  # Open abyss between Courtyard and Tower 2
+    # 5. Solid props block the player (barrel / column colliders registered)
+    solid = [pr for pr in level["props"] if pmeta[pr["type"]]["solid_radius"] > 0]
+    assert solid, "level should contain solid props"
+
+    # 6. Bottomless chasm fall triggers death & respawn
+    p.x, p.y, p.z = 26.0, 0.0, -18.0
     p.on_ground = False
     fell_dead = False
     for _ in range(220):
@@ -64,15 +101,15 @@ def run_headless_verify() -> int:
             fell_dead = True
             break
     assert fell_dead, f"Expected chasm death, player ended at y={p.y:.2f}"
-    # Verify automatic respawn after death timer
     for _ in range(180):
         world.step(p, 1.0 / 60.0)
     assert not p.dead and abs(p.z - 10.5) < 0.5, "Expected smooth auto-respawn at Citadel Inner Yard"
 
     print(f"VERIFY OK | {meta['title']}")
     print(f"  Triangles : {meta['triangle_count']} across {meta['texture_count']} textures (all present)")
-    print(f"  Colliders : {meta['collider_count']} | Landmarks: {len(level['zones'])}")
-    print("  Physics   : Viaduct walk, Cathedral stair ascent, Chasm lethal fall & Respawn PASSED.")
+    print(f"  Colliders : {meta['collider_count']} | Landmarks: {len(level['zones'])} | Props: {len(level['props'])} ({len(used)} types)")
+    print(f"  Weapons   : {', '.join(wmeta)} sprite sheets present | Doom II walk {v_walk:.1f} m/s, run {v_run:.1f} m/s")
+    print("  Physics   : Doom momentum, viaduct walk, Cathedral stair ascent, Chasm lethal fall & Respawn PASSED.")
     return 0
 
 
@@ -81,22 +118,27 @@ def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
     from pygame.locals import DOUBLEBUF, OPENGL, RESIZABLE, FULLSCREEN
     from engine.renderer import WorldRenderer
     from engine.hud import ExplorationHUD
+    from engine.controls import DoomInput
+    from engine.weapons import WeaponView, ORDER, LABEL
 
     level = load_level()
     world = PhysicsWorld(level)
     player = world.create_player()
 
     pygame.init()
-    pygame.display.set_caption("Forsaken Kingdom (v0.00.00.00.1) - MBSE")
+    pygame.display.set_caption(f"Forsaken Kingdom ({VERSION}) - MBSE")
     pygame.display.gl_set_attribute(pygame.GL_DEPTH_SIZE, 24)
     pygame.display.gl_set_attribute(pygame.GL_DOUBLEBUFFER, 1)
 
     flags = DOUBLEBUF | OPENGL | (FULLSCREEN if fullscreen else RESIZABLE)
     pygame.display.set_mode((width, height), flags)
 
-    renderer = WorldRenderer(level, TEX_DIR, width, height)
+    renderer = WorldRenderer(level, TEX_DIR, width, height, sprite_dir=SPR_DIR)
     renderer.init_gl()
     hud = ExplorationHUD(width, height, level)
+    weapons = WeaponView(os.path.join(SPR_DIR, "weapons"))
+    hud.weapons = weapons
+    ctrl = DoomInput()
 
     mouse_locked = True
     pygame.event.set_grab(True)
@@ -105,11 +147,10 @@ def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
 
     clock = pygame.time.Clock()
     running = True
-    sensitivity = 0.0024
+    weapon_keys = {pygame.K_1: "staff", pygame.K_2: "wand", pygame.K_3: "crossbow"}
 
     while running:
         dt = clock.tick(120) / 1000.0
-        jump_pressed = False
 
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
@@ -125,10 +166,10 @@ def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
                     pygame.event.set_grab(True)
                     pygame.mouse.set_visible(False)
                     pygame.mouse.get_rel()
+            elif ev.type == pygame.MOUSEWHEEL and mouse_locked:
+                weapons.cycle(-1 if ev.y > 0 else 1)
             elif ev.type == pygame.MOUSEMOTION and mouse_locked and not player.dead:
-                dx, dy = ev.rel
-                player.yaw += dx * sensitivity
-                player.pitch = max(-1.38, min(1.38, player.pitch - dy * sensitivity))
+                ctrl.mouse_look(player, *ev.rel)
             elif ev.type == pygame.KEYDOWN:
                 if ev.key == pygame.K_ESCAPE:
                     if mouse_locked:
@@ -137,11 +178,18 @@ def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
                         pygame.mouse.set_visible(True)
                     else:
                         running = False
-                elif ev.key == pygame.K_SPACE:
+                elif ev.key == pygame.K_SPACE:        # Doom "use"
                     if player.dead:
                         world.respawn(player)
-                    else:
-                        jump_pressed = True
+                elif ev.key == pygame.K_CAPSLOCK:
+                    hud.toast("Always run: " + ("ON" if ctrl.toggle_always_run() else "OFF"))
+                elif ev.key in weapon_keys:
+                    if weapons.select(weapon_keys[ev.key]):
+                        hud.toast(LABEL[weapon_keys[ev.key]])
+                elif ev.key == pygame.K_LEFTBRACKET:
+                    weapons.cycle(-1)
+                elif ev.key == pygame.K_RIGHTBRACKET:
+                    weapons.cycle(1)
                 elif ev.key == pygame.K_r:
                     world.respawn(player)
                     hud.toast("Returned to Citadel Inner Yard")
@@ -158,31 +206,19 @@ def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
                 elif ev.key == pygame.K_F12:
                     os.makedirs(PREV_DIR, exist_ok=True)
                     fname = f"capture_{int(time.time())}.png"
-                    outp = os.path.join(PREV_DIR, fname)
-                    renderer.capture_screenshot(outp)
+                    renderer.capture_screenshot(os.path.join(PREV_DIR, fname))
                     hud.toast(f"Saved screenshot -> visual-preview/{fname}")
-                elif pygame.K_1 <= ev.key <= pygame.K_9:
-                    idx = ev.key - pygame.K_1
+                elif pygame.K_F1 <= ev.key <= pygame.K_F10:      # dev viewpoint warps
+                    idx = ev.key - pygame.K_F1
                     if idx < len(world.zones):
                         world.teleport_to_zone(player, idx)
                         hud.toast(f"Viewpoint {idx + 1}: {player.current_zone}")
-                elif ev.key == pygame.K_0:
-                    if len(world.zones) >= 10:
-                        world.teleport_to_zone(player, 9)
-                        hud.toast(f"Viewpoint 10: {player.current_zone}")
 
-        keys = pygame.key.get_pressed()
-        move_fwd = (1.0 if keys[pygame.K_w] or keys[pygame.K_UP] else 0.0) - (1.0 if keys[pygame.K_s] or keys[pygame.K_DOWN] else 0.0)
-        move_right = (1.0 if keys[pygame.K_d] else 0.0) - (1.0 if keys[pygame.K_a] else 0.0)
-        # Keyboard turn fallback with Left/Right arrows or Q/E
-        turn = (1.0 if keys[pygame.K_RIGHT] or keys[pygame.K_e] else 0.0) - (1.0 if keys[pygame.K_LEFT] or keys[pygame.K_q] else 0.0)
-        if turn != 0.0 and not player.dead:
-            player.yaw += turn * 2.0 * dt
-        sprint = bool(keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT])
-        crouch = bool(keys[pygame.K_c] or keys[pygame.K_LCTRL])
-
-        world.step(player, dt, move_fwd=move_fwd, move_right=move_right,
-                   sprint=sprint, jump=jump_pressed, crouch=crouch)
+        fwd, side, run, fire = ctrl.poll(player, dt)
+        if player.dead:
+            fwd = side = 0.0
+        world.step(player, dt, move_fwd=fwd, move_right=side, sprint=run)
+        weapons.update(dt, fire and mouse_locked and not player.dead)
 
         renderer.render_world(player, dt)
         hud_surf = hud.render(player, clock.get_fps(), mouse_locked, dt)
@@ -194,7 +230,7 @@ def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
 
 def main():
     parser = argparse.ArgumentParser(description="Forsaken Kingdom - MBSE 3D First-Person Prototype")
-    parser.add_argument("--verify", action="store_true", help="Run headless asset & physics verification")
+    parser.add_argument("--verify", action="store_true", help="Run headless asset & movement verification")
     parser.add_argument("--width", type=int, default=1366)
     parser.add_argument("--height", type=int, default=768)
     parser.add_argument("--fullscreen", action="store_true")

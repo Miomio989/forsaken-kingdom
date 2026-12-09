@@ -1,0 +1,67 @@
+{
+ "staff_impact": {
+  "file": "fx_staff_impact.png",
+  "size": 192,
+  "cols": 4,
+  "frames": 6,
+  "tics": [
+   2,
+   2,
+   2,
+   3,
+   3,
+   3
+  ]
+ },
+ "wand_bolt": {
+  "file": "fx_wand_bolt.png",
+  "size": 192,
+  "cols": 4,
+  "frames": 4,
+  "tics": [
+   2,
+   2,
+   2,
+   2
+  ]
+ },
+ "wand_impact": {
+  "file": "fx_wand_impact.png",
+  "size": 192,
+  "cols": 4,
+  "frames": 6,
+  "tics": [
+   2,
+   2,
+   2,
+   3,
+   3,
+   3
+  ]
+ },
+ "bolt_flight": {
+  "file": "fx_bolt_flight.png",
+  "size": 192,
+  "cols": 4,
+  "frames": 3,
+  "tics": [
+   2,
+   2,
+   2
+  ]
+ },
+ "bolt_impact": {
+  "file": "fx_bolt_impact.png",
+  "size": 192,
+  "cols": 4,
+  "frames": 6,
+  "tics": [
+   2,
+   2,
+   2,
+   3,
+   3,
+   3
+  ]
+ }
+}

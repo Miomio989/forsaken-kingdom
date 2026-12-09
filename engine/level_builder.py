@@ -28,6 +28,10 @@ import json, math, os
 from collections import defaultdict
 import numpy as np
 from PIL import Image, ImageDraw
+try:
+    from engine import level_details as LD
+except ImportError:      # executed as a script from inside engine/
+    import level_details as LD
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DATA_DIR = os.path.join(ROOT, "data")
@@ -48,6 +52,8 @@ class LevelBuilder:
         self.zones: list[dict] = []
         # 2D blueprint elements for map diagram: (kind, x0, z0, x1, z1, color, label)
         self.plan_boxes: list[tuple] = []
+        # Sprite props (braziers, chandeliers, ...) placed by engine/level_details.py
+        self.props: list[dict] = []
 
     def add_light(self, x: float, y: float, z: float, rgb=(1.0, 0.72, 0.36),
                   radius: float = 16.0, intensity: float = 1.25):
@@ -222,37 +228,8 @@ class LevelBuilder:
     def add_oct_pillar(self, cx: float, y0: float, cz: float, radius: float, height: float,
                        tex: str = "wall_stone_ashlar", cap_tex: str = "flat_obsidian_panel",
                        collide: bool = True, with_plinth: bool = True):
-        """Quake III Arena beveled octagonal column with stepped plinth & flared capital."""
-        if with_plinth:
-            ph = min(0.65, height * 0.14)
-            self.add_box(cx - radius * 1.25, y0, cz - radius * 1.25,
-                         cx + radius * 1.25, y0 + ph, cz + radius * 1.25,
-                         tex=cap_tex, top_tex=cap_tex, uv_scale=2.5, collide=collide)
-            self.add_box(cx - radius * 1.25, y0 + height - ph, cz - radius * 1.25,
-                         cx + radius * 1.25, y0 + height, cz + radius * 1.25,
-                         tex=cap_tex, top_tex=cap_tex, uv_scale=2.5, collide=False)
-            sy0, sy1 = y0 + ph, y0 + height - ph
-        else:
-            sy0, sy1 = y0, y0 + height
-        if collide:
-            self.colliders.append([round(cx - radius * 0.92, 3), round(y0, 3), round(cz - radius * 0.92, 3),
-                                   round(cx + radius * 0.92, 3), round(y0 + height, 3), round(cz + radius * 0.92, 3)])
-        n = 8
-        pts = [(cx + radius * math.cos(2 * math.pi * i / n + math.pi / 8),
-                cz + radius * math.sin(2 * math.pi * i / n + math.pi / 8)) for i in range(n)]
-        v_rep = (sy1 - sy0) / 3.5
-        for i in range(n):
-            x_a, z_a = pts[i]
-            x_b, z_b = pts[(i + 1) % n]
-            ang = 2 * math.pi * (i + 0.5) / n + math.pi / 8
-            norm = (math.cos(ang), 0.0, math.sin(ang))
-            # Outward CCW facing around Y axis: (x_b, sy0, z_b) -> (x_a, sy0, z_a) -> (x_a, sy1, z_a) -> (x_b, sy1, z_b)
-            self.add_quad(
-                tex,
-                (x_b, sy0, z_b), (x_a, sy0, z_a), (x_a, sy1, z_a), (x_b, sy1, z_b),
-                (i * 0.35, v_rep), ((i + 1) * 0.35, v_rep), ((i + 1) * 0.35, 0.0), (i * 0.35, 0.0),
-                normal=norm, ao=(0.76, 0.76, 1.0, 1.0)
-            )
+        """Q3A-style curved column (16-sided lathe: torus plinth, entasis shaft, flared moulded capital)."""
+        LD.round_column(self, cx, y0, cz, radius, height, tex=tex, cap_tex=cap_tex, collide=collide)
 
     def add_pyramid_roof(self, cx: float, y0: float, cz: float, radius: float, height: float,
                          sides: int = 8, tex: str = "flat_diamond_slate", rot_offset: float = 0.0):
@@ -292,6 +269,13 @@ class LevelBuilder:
             self.add_box(cx - ht, y0 + height - 1.1, cz - hw, cx + ht, y0 + height + 0.3, cz + hw, tex=tex, collide=collide)
             self.add_box(cx - ht, arch_y, cz - hw + pillar_w, cx + ht, y0 + height - 1.1, cz - hw + pillar_w + 0.9, tex=tex, collide=False)
             self.add_box(cx - ht, arch_y, cz + hw - pillar_w - 0.9, cx + ht, y0 + height - 1.1, cz + hw - pillar_w, tex=tex, collide=False)
+        LD.arch_ring(self, cx, y0, cz, width, height, thickness, axis, tex, pillar_w)
+
+    def _arch_frame_curve(self, cx, y0, cz, width, height, thickness, axis, tex, pillar_w):
+        LD.arch_ring(self, cx, y0, cz, width, height, thickness, axis, tex, pillar_w)
+
+    def _arch_ring(self, *a, **k):
+        LD.arch_ring(self, *a, **k)
 
     def add_stairs(self, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float,
                    direction: str, steps: int = 8,
@@ -1243,7 +1227,7 @@ class LevelBuilder:
         payload = {
             "meta": {
                 "title": "Forsaken Kingdom - Level 01: Citadel of the Forsaken Chasm",
-                "version": "v0.00.00.00.1",
+                "version": "v0.00.00.00.2",
                 "spawn": {"pos": [0.0, 1.75, 10.5], "yaw": 0.0, "pitch": 0.04},
                 "chasm_kill_y": -20.0,
                 "chasm_fog_start_y": -6.0,
@@ -1251,10 +1235,12 @@ class LevelBuilder:
                 "triangle_count": total_tris,
                 "texture_count": len(batches),
                 "collider_count": len(self.colliders),
+                "prop_count": len(self.props),
             },
             "zones": self.zones,
             "lights": self.lights,
             "colliders": self.colliders,
+            "props": self.props,
             "batches": batches,
         }
         with open(out_json, "w", encoding="utf-8") as f:
@@ -1340,6 +1326,8 @@ class LevelBuilder:
 def main():
     lb = LevelBuilder()
     lb.build_citadel()
+    LD.tower_trim(lb)
+    LD.place_props(lb)
     lb.bake_lighting_and_export(os.path.join(DATA_DIR, "level_01.json"))
     lb.render_blueprint(os.path.join(PREV_DIR, "04_level_blueprint.png"))
 

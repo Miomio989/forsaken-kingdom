@@ -1,6 +1,6 @@
 """
 Forsaken Kingdom - MBSE Dark-Fantasy Exploration HUD, Minimap & Chasm Death Overlay.
-No gameplay mechanics or weapons yet; clean studio-grade orientation & navigation HUD.
+No gameplay mechanics yet; weapons are on-screen presentation only. Clean studio-grade navigation HUD.
 """
 from __future__ import annotations
 import math
@@ -20,6 +20,7 @@ class ExplorationHUD:
         self.show_minimap = False
         self.toast_text = ""
         self.toast_timer = 0.0
+        self.weapons = None
 
     def resize(self, width: int, height: int):
         self.width = max(1, width)
@@ -47,6 +48,11 @@ class ExplorationHUD:
                 self.surface.blit(t1, (cx - t1.get_width() // 2, cy - 36))
                 self.surface.blit(t2, (cx - t2.get_width() // 2, cy + 20))
                 return self.surface
+
+        # First-person weapon (always visible, even with the HUD hidden)
+        if self.weapons is not None and not player.dead:
+            dim = max(0.25, 1.0 - player.chasm_fade * 0.9)
+            self.weapons.draw(self.surface, self.width, self.height, player.bob_units, dim)
 
         if not self.show_hud:
             return self.surface
@@ -77,8 +83,8 @@ class ExplorationHUD:
 
         # Bottom Controls Bar
         hint = (
-            "[WASD] Move  [SHIFT] Sprint  [SPACE] Jump  [C] Crouch  [M] Map  "
-            "[1-9,0] Viewpoints  [H] Hide HUD  [R] Respawn  [F11] Fullscreen  [F12] Shot  [ESC] Release Mouse"
+            "[ARROWS/WASD] Move+Turn  [SHIFT] Run  [ALT/,/.] Strafe  [CTRL/LMB] Fire  [1-3] Weapon  "
+            "[SPACE] Use  [TAB] Map  [PgUp/PgDn/Home] Look  [F1-F10] Warp  [H] HUD  [ESC] Release Mouse"
         )
         if not mouse_locked:
             hint = "CLICK VIEWPORT TO LOCK MOUSE LOOK   |   " + hint

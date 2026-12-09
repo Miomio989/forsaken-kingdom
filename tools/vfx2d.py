@@ -82,7 +82,7 @@ def sparks(h, w, origin, n=24, spread=1.0, length=(8, 40), direction=(0, -1), co
             d.line([(x0 * ss, y0 * ss), ((x0 + math.cos(a) * L) * ss, (y0 + math.sin(a) * L) * ss)], fill=255, width=max(1, int(width * ss * rng.uniform(0.6, 1.2))))
     core, glow = _draw_layer(h, w, dr, 2.2)
     c = np.asarray(color, np.float32)
-    return (core[..., None] * (c * 0.6 + 0.5) + glow[..., None] * c * 1.4) * i
+    return (core[..., None] * (c * 0.85 + 0.25) + glow[..., None] * c * 1.3) * i
 
 
 def lightning(h, w, p0, p1, seed=1, color=(0.45, 0.75, 1.0), i=2.0, width=2.0, jag=0.16, branches=3, depth=6):
@@ -113,7 +113,7 @@ def lightning(h, w, p0, p1, seed=1, color=(0.45, 0.75, 1.0), i=2.0, width=2.0, j
             d.line([(x * ss, y * ss) for x, y in pts], fill=255, width=max(1, int(width * ss * ws)), joint="curve")
     core, glow = _draw_layer(h, w, dr, 3.5)
     c = np.asarray(color, np.float32)
-    return (core[..., None] * (c * 0.4 + 0.75) + glow[..., None] * c * 1.7) * i
+    return (core[..., None] * (c * 0.6 + 0.5) + glow[..., None] * c * 1.5) * i
 
 
 def starburst(h, w, cx, cy, r, rays=8, color=(1.0, 0.7, 0.25), i=2.0, rot=0.0, seed=1, taper=0.07):
@@ -129,7 +129,7 @@ def starburst(h, w, cx, cy, r, rays=8, color=(1.0, 0.7, 0.25), i=2.0, rot=0.0, s
             d.polygon([(x * ss, y * ss) for x, y in pts], fill=255)
     core, glow = _draw_layer(h, w, dr, max(2.0, r * 0.09))
     c = np.asarray(color, np.float32)
-    return (core[..., None] * (c * 0.5 + 0.55) + glow[..., None] * c * 1.5) * i + glow_disc(h, w, cx, cy, r * 0.42, c, i * 0.9)
+    return (core[..., None] * (c * 0.8 + 0.3) + glow[..., None] * c * 1.3) * i + glow_disc(h, w, cx, cy, r * 0.42, c, i * 0.6)
 
 
 def motes(h, w, rng_seed, n, box, color=(0.6, 0.8, 1.0), i=1.0, size=(1.0, 2.6), t=0.0):
