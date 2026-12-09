@@ -528,9 +528,21 @@ class LevelBuilder:
         for sx in (-1, 1):
             wx0 = -18.0 if sx < 0 else 16.5
             wx1 = -16.5 if sx < 0 else 18.0
-            self.add_box(wx0, cy, -35.0, wx1, cy + 13.0, -28.0, tex="wall_stone_ashlar", uv_scale=4.5)
-            self.add_box(wx0, cy, -66.0, wx1, cy + 13.0, -41.0, tex="wall_stone_ashlar", uv_scale=4.5)
-            self.add_box(wx0, cy + 5.8, -41.0, wx1, cy + 13.0, -35.0, tex="wall_stone_ashlar", uv_scale=4.5)
+            self.add_box(wx0, cy, -34.0, wx1, cy + 13.0, -28.0, tex="wall_stone_ashlar", uv_scale=4.5)
+            self.add_box(wx0, cy, -66.0, wx1, cy + 13.0, -40.5, tex="wall_stone_ashlar", uv_scale=4.5)
+            # Mid lintel separating Ground Transept (y=1.6..7.2) from Upper Sky-Bridge Gallery Portal (y=8.0..12.8)!
+            self.add_box(wx0, 7.2, -40.5, wx1, 8.0, -34.0, tex="wall_iron_rivets", top_tex="flat_iron_grate", uv_scale=3.5)
+            self.add_box(wx0, 12.8, -40.5, wx1, cy + 13.0, -34.0, tex="wall_stone_ashlar", uv_scale=4.0)
+            # Exterior Gothic buttress piers & stained glass windows on Cathedral flanks
+            ex_face = "W" if sx < 0 else "E"
+            ex_x = -18.05 if sx < 0 else 18.05
+            for bz in (-45.0, -53.0, -61.0):
+                self.add_box(ex_x - 0.85, cy, bz - 0.85, ex_x + 0.85, cy + 12.2, bz + 0.85,
+                             tex="wall_stone_ashlar", uv_scale=4.0, collide=False)
+                self.add_box(ex_x - 0.08, cy + 4.2, bz - 3.6, ex_x + 0.08, cy + 10.6, bz - 1.1,
+                             tex="wall_stained_glass_arch", fit_faces={ex_face}, faces=ex_face, collide=False,
+                             bottom_ao=1.4, top_ao=1.5)
+
             # Hooded Guardian Statue alcoves & banners lining the interior nave walls!
             in_face = "E" if sx < 0 else "W"
             px_in = -16.45 if sx < 0 else 16.45
@@ -541,6 +553,12 @@ class LevelBuilder:
                 self.add_box(px_in - 0.12, cy + 6.8, gz - 2.0, px_in + 0.12, cy + 11.8, gz + 2.0,
                              tex="wall_stained_glass_arch", fit_faces={in_face}, faces=in_face, collide=False,
                              bottom_ao=1.45, top_ao=1.55)
+
+        # Upper Cathedral Sky-Gallery Choir Walkway (y=8.0, z=-39.5..-34.5) spanning West<->East overhead!
+        self.add_box(-17.8, 7.4, -39.2, 17.8, 8.0, -34.8, tex="wall_iron_rivets", top_tex="flat_iron_grate", uv_scale=3.2)
+        # Low iron-stone parapet rails overlooking the Grand Cathedral Nave below
+        self.add_box(-16.5, 8.0, -39.2, 16.5, 8.95, -38.85, tex="wall_iron_rivets", uv_scale=2.5)
+        self.add_box(-16.5, 8.0, -35.15, 16.5, 8.95, -34.8, tex="wall_iron_rivets", uv_scale=2.5)
 
         # North Apse Wall — Colossal Triptych of Stained Glass Windows!
         self.add_box(-18, cy, -66.0, 18, cy + 13.0, -64.5, tex="wall_stone_ashlar", uv_scale=4.5)
@@ -701,10 +719,10 @@ class LevelBuilder:
         # HIGH SKY-BRIDGE NETWORK (Quake III Arena Multi-Tier Verticality at y=8.0!)
         # Connects Tower 1 Upper Deck <-> Cathedral Upper Terrace <-> Tower 2 Upper Deck!
         # ======================================================================
-        self.add_viaduct(t1x + 10.0, t1z, -18.0, t1z, y=8.0, width=3.8,
+        self.add_viaduct(t1x + 10.0, -37.0, -17.8, -37.0, y=8.0, width=3.8,
                          deck_tex="flat_iron_grate", side_tex="wall_iron_rivets",
                          parapet=False, piers=False, lamp_rgb=(0.35, 0.62, 1.0))
-        self.add_viaduct(18.0, t2z, t2x - 9.5, t2z, y=8.0, width=3.8,
+        self.add_viaduct(17.8, -37.0, t2x - 9.5, -37.0, y=8.0, width=3.8,
                          deck_tex="flat_iron_grate", side_tex="wall_iron_rivets",
                          parapet=False, piers=False, lamp_rgb=(1.0, 0.55, 0.25))
         # Cathedral upper balcony ledges connecting the sky-bridges along exterior
@@ -1139,10 +1157,13 @@ class LevelBuilder:
         self.add_box(15.8, -1.5, 6.0, 24.8, 0.0, 11.4, tex="wall_stone_ashlar", top_tex="flat_diamond_slate",
                      uv_scale=3.8, plan_color=(105, 110, 124))
         self.add_viaduct(22.0, 11.4, 22.0, 18.5, y=0.0, width=5.4, deck_tex="flat_obsidian_panel", side_tex="wall_iron_rivets", parapet=True, piers=False, open_gaps=False)
-        self.add_viaduct(22.0, 18.0, 22.0, 36.0, y=0.0, width=5.4,
+        # Clean T-Junction Viaduct Plaza at (22, 26.5, y=0): South descends into Crypt-Temple 5, East spans to Tower 4!
+        self.add_viaduct(22.0, 18.0, 22.0, 26.8, y=0.0, width=5.4,
                          deck_tex="flat_obsidian_panel", side_tex="wall_iron_rivets",
-                         parapet=True, piers=True, open_gaps=True, lamp_rgb=(0.35, 0.58, 1.0))
-        self.add_viaduct(22.0, 36.0, 36.8, 36.0, y=0.0, width=5.4,
+                         parapet=True, piers=True, open_gaps=False, lamp_rgb=(0.35, 0.58, 1.0))
+        self.add_box(19.0, -1.4, 24.0, 25.0, 0.0, 29.2, tex="wall_iron_rivets", top_tex="flat_cobalt_runestone",
+                     uv_scale=3.2, plan_color=(88, 100, 134))
+        self.add_viaduct(25.0, 26.6, 46.0, 26.6, y=0.0, width=5.2,
                          deck_tex="flat_cobalt_runestone", side_tex="flat_obsidian_panel",
                          parapet=True, piers=True, open_gaps=True, lamp_rgb=(0.35, 0.58, 1.0))
 

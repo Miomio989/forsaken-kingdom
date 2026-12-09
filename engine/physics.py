@@ -1,0 +1,302 @@
+"""
+Forsaken Kingdom - First-Person Player Controller, AABB Collision & Chasm Physics.
+Handles smooth WASD movement, mouse look, sprint, jump, crouch, stair step-up,
+head-bob, landmark zone tracking, and bottomless chasm fall-to-death state.
+"""
+from __future__ import annotations
+import math
+from dataclasses import dataclass, field
+
+
+@dataclass
+class PlayerState:
+    x: float = 0.0
+    y: float = 0.0       # Feet elevation
+    z: float = 10.5
+    vx: float = 0.0
+    vy: float = 0.0
+    vz: float = 0.0
+    yaw: float = 0.0     # Radians; 0 looks along -Z (North toward Grand Cathedral)
+    pitch: float = 0.04  # Radians; positive looks up
+    on_ground: bool = True
+    crouching: bool = False
+    eye_offset: float = 1.75
+    bob_phase: float = 0.0
+    bob_amp: float = 0.0
+    # Bottomless chasm fall / death state
+    dead: bool = False
+    death_timer: float = 0.0
+    chasm_fade: float = 0.0
+    current_zone: str = "Citadel Inner Yard"
+    current_subtitle: str = "Central Flagstone Courtyard & Chasm Gatehouse"
+    spawn_pos: tuple[float, float, float] = (0.0, 0.0, 10.5)
+    spawn_yaw: float = 0.0
+    spawn_pitch: float = 0.04
+
+
+class PhysicsWorld:
+    PLAYER_RADIUS = 0.44
+    STAND_HEIGHT = 1.88
+    CROUCH_HEIGHT = 1.25
+    STAND_EYE = 1.72
+    CROUCH_EYE = 1.12
+    STEP_HEIGHT = 0.58
+    GRAVITY = -21.0
+    JUMP_VEL = 8.4
+    WALK_SPEED = 7.0
+    SPRINT_SPEED = 11.4
+    CROUCH_SPEED = 3.8
+
+    def __init__(self, level_data: dict):
+        self.meta = level_data["meta"]
+        self.zones = level_data.get("zones", [])
+        self.colliders = level_data.get("colliders", [])
+        self.chasm_kill_y = float(self.meta.get("chasm_kill_y", -20.0))
+        self.chasm_fog_start_y = float(self.meta.get("chasm_fog_start_y", -6.0))
+
+        # Spatial hash grid (cell size 8m) for O(1) collision queries -> zero lag!
+        self.cell_size = 8.0
+        self.grid: dict[tuple[int, int], list[list[float]]] = {}
+        for box in self.colliders:
+            gx0 = int(math.floor(box[0] / self.cell_size))
+            gx1 = int(math.floor(box[3] / self.cell_size))
+            gz0 = int(math.floor(box[2] / self.cell_size))
+            gz1 = int(math.floor(box[5] / self.cell_size))
+            for gx in range(gx0, gx1 + 1):
+                for gz in range(gz0, gz1 + 1):
+                    self.grid.setdefault((gx, gz), []).append(box)
+
+        sp = self.meta.get("spawn", {})
+        spos = sp.get("pos", [0.0, 1.75, 10.5])
+        self.spawn_feet = (float(spos[0]), float(spos[1]) - self.STAND_EYE, float(spos[2]))
+        self.spawn_yaw = float(sp.get("yaw", 0.0))
+        self.spawn_pitch = float(sp.get("pitch", 0.04))
+
+    def create_player(self) -> PlayerState:
+        p = PlayerState(
+            x=self.spawn_feet[0],
+            y=self.spawn_feet[1],
+            z=self.spawn_feet[2],
+            yaw=self.spawn_yaw,
+            pitch=self.spawn_pitch,
+            eye_offset=self.STAND_EYE,
+            spawn_pos=self.spawn_feet,
+            spawn_yaw=self.spawn_yaw,
+            spawn_pitch=self.spawn_pitch,
+        )
+        self.update_zone(p)
+        return p
+
+    def respawn(self, player: PlayerState):
+        player.x, player.y, player.z = player.spawn_pos
+        player.vx = player.vy = player.vz = 0.0
+        player.yaw = player.spawn_yaw
+        player.pitch = player.spawn_pitch
+        player.on_ground = True
+        player.dead = False
+        player.death_timer = 0.0
+        player.chasm_fade = 0.0
+        player.eye_offset = self.STAND_EYE
+        self.update_zone(player)
+
+    def teleport_to_zone(self, player: PlayerState, index: int):
+        if 0 <= index < len(self.zones):
+            z = self.zones[index]
+            vp = z["view_pos"]
+            player.x = float(vp[0])
+            player.y = float(vp[1]) - self.STAND_EYE
+            player.z = float(vp[2])
+            player.yaw = float(z.get("view_yaw", 0.0))
+            player.pitch = float(z.get("view_pitch", 0.0))
+            player.vx = player.vy = player.vz = 0.0
+            player.dead = False
+            player.death_timer = 0.0
+            player.chasm_fade = 0.0
+            self.update_zone(player)
+
+    def _query_boxes(self, x0: float, z0: float, x1: float, z1: float) -> list[list[float]]:
+        gx0 = int(math.floor(x0 / self.cell_size))
+        gx1 = int(math.floor(x1 / self.cell_size))
+        gz0 = int(math.floor(z0 / self.cell_size))
+        gz1 = int(math.floor(z1 / self.cell_size))
+        seen = set()
+        out = []
+        for gx in range(gx0, gx1 + 1):
+            for gz in range(gz0, gz1 + 1):
+                for box in self.grid.get((gx, gz), ()):
+                    bid = id(box)
+                    if bid not in seen:
+                        seen.add(bid)
+                        out.append(box)
+        return out
+
+    def _collides_at(self, x: float, y: float, z: float, height: float, boxes: list[list[float]]) -> bool:
+        r = self.PLAYER_RADIUS
+        px0, px1 = x - r, x + r
+        py0, py1 = y + 0.02, y + height
+        pz0, pz1 = z - r, z + r
+        for b in boxes:
+            if px1 > b[0] and px0 < b[3] and py1 > b[1] and py0 < b[4] and pz1 > b[2] and pz0 < b[5]:
+                return True
+        return False
+
+    def update_zone(self, player: PlayerState):
+        # Prefer specific landmarks (tower/temple/dungeon/courtyard) before overarching bridge zone
+        eye_y = player.y + player.eye_offset
+        fallback = None
+        for z in self.zones:
+            b = z["bounds"]
+            if b[0] <= player.x <= b[3] and b[1] <= eye_y <= b[4] and b[2] <= player.z <= b[5]:
+                if z["kind"] != "bridge":
+                    player.current_zone = z["name"]
+                    player.current_subtitle = z["subtitle"]
+                    return
+                fallback = z
+        if fallback is not None:
+            player.current_zone = fallback["name"]
+            player.current_subtitle = fallback["subtitle"]
+        else:
+            player.current_zone = "The Forsaken Chasm"
+            player.current_subtitle = "Bottomless Storm Abyss"
+
+    def step(self, player: PlayerState, dt: float,
+             move_fwd: float = 0.0, move_right: float = 0.0,
+             sprint: bool = False, jump: bool = False, crouch: bool = False):
+        dt = min(max(dt, 0.0005), 0.05)
+
+        # Handle bottomless chasm death countdown & auto-respawn
+        if player.dead:
+            player.death_timer += dt
+            player.chasm_fade = min(1.0, player.chasm_fade + dt * 1.8)
+            player.vy = max(player.vy + self.GRAVITY * 0.45 * dt, -30.0)
+            player.y += player.vy * dt
+            if player.death_timer >= 2.2:
+                self.respawn(player)
+            return
+
+        # Smooth crouch eye transition
+        player.crouching = crouch
+        target_eye = self.CROUCH_EYE if crouch else self.STAND_EYE
+        player.eye_offset += (target_eye - player.eye_offset) * min(1.0, dt * 14.0)
+        p_height = self.CROUCH_HEIGHT if crouch else self.STAND_HEIGHT
+
+        # Horizontal desired velocity from camera yaw (yaw=0 -> forward = (0, -1))
+        fwd_x = math.sin(player.yaw)
+        fwd_z = -math.cos(player.yaw)
+        right_x = math.cos(player.yaw)
+        right_z = math.sin(player.yaw)
+
+        wish_x = fwd_x * move_fwd + right_x * move_right
+        wish_z = fwd_z * move_fwd + right_z * move_right
+        wlen = math.hypot(wish_x, wish_z)
+        if wlen > 1e-4:
+            wish_x /= wlen
+            wish_z /= wlen
+        speed = self.CROUCH_SPEED if crouch else (self.SPRINT_SPEED if sprint else self.WALK_SPEED)
+        accel = 14.0 if player.on_ground else 4.5
+        player.vx += (wish_x * speed - player.vx) * min(1.0, dt * accel)
+        player.vz += (wish_z * speed - player.vz) * min(1.0, dt * accel)
+
+        if jump and player.on_ground:
+            player.vy = self.JUMP_VEL
+            player.on_ground = False
+
+        # Gravity
+        player.vy = max(player.vy + self.GRAVITY * dt, -36.0)
+
+        # Query nearby boxes once per frame
+        r = self.PLAYER_RADIUS
+        pad = 2.0
+        boxes = self._query_boxes(player.x - pad, player.z - pad, player.x + pad, player.z + pad)
+
+        # --- Horizontal Move X with smooth stair step-up ---
+        nx = player.x + player.vx * dt
+        if not self._collides_at(nx, player.y, player.z, p_height, boxes):
+            player.x = nx
+        else:
+            # Attempt smooth stair step-up (up to STEP_HEIGHT)
+            stepped = False
+            if player.on_ground or player.vy >= -2.0:
+                for sh in (0.22, 0.42, self.STEP_HEIGHT):
+                    if not self._collides_at(nx, player.y + sh, player.z, p_height, boxes):
+                        player.x = nx
+                        player.y += sh
+                        stepped = True
+                        break
+            if not stepped:
+                player.vx = 0.0
+
+        # --- Horizontal Move Z with smooth stair step-up ---
+        nz = player.z + player.vz * dt
+        if not self._collides_at(player.x, player.y, nz, p_height, boxes):
+            player.z = nz
+        else:
+            stepped = False
+            if player.on_ground or player.vy >= -2.0:
+                for sh in (0.22, 0.42, self.STEP_HEIGHT):
+                    if not self._collides_at(player.x, player.y + sh, nz, p_height, boxes):
+                        player.z = nz
+                        player.y += sh
+                        stepped = True
+                        break
+            if not stepped:
+                player.vz = 0.0
+
+        # --- Vertical Move Y (floor landing & ceiling clamp) ---
+        ny = player.y + player.vy * dt
+        px0, px1 = player.x - r, player.x + r
+        pz0, pz1 = player.z - r, player.z + r
+        player.on_ground = False
+
+        if player.vy <= 0.0:
+            best_floor = -1e9
+            for b in boxes:
+                if px1 > b[0] and px0 < b[3] and pz1 > b[2] and pz0 < b[5]:
+                    top = b[4]
+                    if top <= player.y + 0.16 and top >= ny - 0.08:
+                        if top > best_floor:
+                            best_floor = top
+            if best_floor > -1e8:
+                player.y = best_floor
+                player.vy = 0.0
+                player.on_ground = True
+            else:
+                player.y = ny
+        else:
+            # Ascending: check ceiling hit
+            hit_ceil = 1e9
+            for b in boxes:
+                if px1 > b[0] and px0 < b[3] and pz1 > b[2] and pz0 < b[5]:
+                    bot = b[1]
+                    if bot >= player.y + p_height - 0.12 and bot <= ny + p_height:
+                        if bot < hit_ceil:
+                            hit_ceil = bot
+            if hit_ceil < 1e8:
+                player.y = hit_ceil - p_height - 0.01
+                player.vy = 0.0
+            else:
+                player.y = ny
+
+        # Subtle Quake/Heretic view head-bob while walking on ground
+        horiz_speed = math.hypot(player.vx, player.vz)
+        if player.on_ground and horiz_speed > 0.4:
+            player.bob_phase += dt * (9.5 if sprint else 7.2)
+            target_amp = 0.055 if sprint else 0.036
+        else:
+            target_amp = 0.0
+        player.bob_amp += (target_amp - player.bob_amp) * min(1.0, dt * 10.0)
+
+        # Bottomless chasm mist fade & lethal fall detection!
+        if player.y < self.chasm_fog_start_y:
+            depth = (self.chasm_fog_start_y - player.y) / max(1.0, (self.chasm_fog_start_y - self.chasm_kill_y))
+            player.chasm_fade = min(0.85, max(0.0, depth * 0.72))
+        else:
+            player.chasm_fade = max(0.0, player.chasm_fade - dt * 2.5)
+
+        if player.y < self.chasm_kill_y:
+            player.dead = True
+            player.death_timer = 0.0
+            player.current_zone = "The Forsaken Chasm"
+            player.current_subtitle = "Claimed by the Bottomless Abyss"
+        else:
+            self.update_zone(player)

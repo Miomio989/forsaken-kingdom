@@ -1,0 +1,288 @@
+"""
+Forsaken Kingdom - Exact-Parity Perspective-Correct 3D Preview Renderer.
+Renders 1366x768 first-person vistas directly from data/level_01.json and
+assets/textures/*.png with exact camera projection, Doom2-style panoramic
+storm skybox, perspective-correct UV & baked-light interpolation, alpha cutout,
+and exponential chasm fog, writing dev preview screenshots to ./visual-preview/.
+"""
+from __future__ import annotations
+import json, math, os, time
+import numpy as np
+from PIL import Image, ImageDraw
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+DATA_PATH = os.path.join(ROOT, "data", "level_01.json")
+TEX_DIR = os.path.join(ROOT, "assets", "textures")
+PREV_DIR = os.path.join(ROOT, "visual-preview")
+
+
+def load_textures(batches: dict, sky_name: str):
+    tex = {}
+    for name in batches.keys():
+        im = Image.open(os.path.join(TEX_DIR, f"{name}.png")).convert("RGBA")
+        arr = np.asarray(im, dtype=np.float32) / 255.0
+        tex[name] = arr
+    sky = np.asarray(Image.open(os.path.join(TEX_DIR, f"{sky_name}.png")).convert("RGB"), dtype=np.float32) / 255.0
+    return tex, sky
+
+
+def clip_tri_near(v0, v1, v2, z_near=0.18):
+    """Clip a single view-space triangle (z_cam < -z_near is in front) against near plane."""
+    # Each vertex is array of 8 floats: [x, y, z_fwd, u, v, r, g, b], where z_fwd > 0 is in front!
+    vs = [v0, v1, v2]
+    inside = [v for v in vs if v[2] >= z_near]
+    if len(inside) == 3:
+        return [(v0, v1, v2)]
+    if len(inside) == 0:
+        return []
+
+    def interp(a, b):
+        t = (z_near - a[2]) / (b[2] - a[2] + 1e-9)
+        return a + t * (b - a)
+
+    out = []
+    for i in range(3):
+        a = vs[i]
+        b = vs[(i + 1) % 3]
+        a_in = a[2] >= z_near
+        b_in = b[2] >= z_near
+        if a_in and b_in:
+            out.append(b)
+        elif a_in and not b_in:
+            out.append(interp(a, b))
+        elif not a_in and b_in:
+            out.append(interp(a, b))
+            out.append(b)
+    if len(out) == 3:
+        return [(out[0], out[1], out[2])]
+    if len(out) == 4:
+        return [(out[0], out[1], out[2]), (out[0], out[2], out[3])]
+    return []
+
+
+def render_vista(level: dict, textures: dict, sky: np.ndarray,
+                 eye: tuple[float, float, float], yaw: float, pitch: float,
+                 out_path: str, title: str, W: int = 1366, H: int = 768):
+    t0 = time.time()
+    fov_y = math.radians(74.0)
+    fy = (H * 0.5) / math.tan(fov_y * 0.5)
+    fx = fy
+    cx, cy = W * 0.5, H * 0.5
+
+    # Build camera basis (OpenGL convention: yaw=0 -> forward (0, 0, -1), right (+1, 0, 0), up (0, +1, 0))
+    cyw, syw = math.cos(yaw), math.sin(yaw)
+    cpt, spt = math.cos(pitch), math.sin(pitch)
+    # Forward vector in world space
+    fwd = np.array([syw * cpt, spt, -cyw * cpt], dtype=np.float32)
+    right = np.array([cyw, 0.0, syw], dtype=np.float32)
+    up = np.cross(right, fwd).astype(np.float32)
+    up /= np.linalg.norm(up)
+    eye_v = np.array(eye, dtype=np.float32)
+
+    # 1. Render seamless Doom2-style panoramic storm skybox directly for every pixel!
+    px_x = (np.arange(W, dtype=np.float32) + 0.5 - cx) / fx
+    px_y = (cy - (np.arange(H, dtype=np.float32) + 0.5)) / fy
+    # World ray direction for every screen pixel
+    rx = fwd[0] + right[0] * px_x[None, :] + up[0] * px_y[:, None]
+    ry = fwd[1] + right[1] * px_x[None, :] + up[1] * px_y[:, None]
+    rz = fwd[2] + right[2] * px_x[None, :] + up[2] * px_y[:, None]
+    rlen = np.sqrt(rx * rx + ry * ry + rz * rz) + 1e-8
+    dx, dy, dz = rx / rlen, ry / rlen, rz / rlen
+
+    # Spherical/cylindrical sky mapping: horizon around v=0.72, zenith v=0, abyss nadir fades dark!
+    az = (np.arctan2(dx, -dz) / math.tau) % 1.0
+    elev = np.arcsin(np.clip(dy, -1.0, 1.0))  # -pi/2 .. +pi/2
+    sh, sw = sky.shape[:2]
+    su = (az * sw).astype(np.int32) % sw
+    # Map elevation [+pi/2 .. -0.15] onto sky image [0 .. sh-1], below horizon fade into chasm storm mist!
+    sv_f = np.clip((0.55 - elev / (math.pi * 0.5) * 0.65), 0.0, 0.999)
+    sv = (sv_f * (sh - 1)).astype(np.int32)
+    fb = sky[sv, su].copy()
+    # Dramatic abyssal blue-black chasm haze below horizon (elev < 0)
+    abyss_t = np.clip((-elev) / 0.55, 0.0, 1.0)
+    fog_col = np.array([0.085, 0.105, 0.155], dtype=np.float32)
+    chasm_void = np.array([0.035, 0.045, 0.072], dtype=np.float32)
+    fb = fb * (1.0 - abyss_t[..., None]) + chasm_void[None, None, :] * abyss_t[..., None]
+
+    zbuf = np.full((H, W), 1e9, dtype=np.float32)
+    fog_density = 0.0112
+
+    # 2. Rasterize opaque batches first, then alpha-cutout batches (portcullis)
+    batch_items = sorted(level["batches"].items(), key=lambda kv: 1 if kv[1].get("alpha") else 0)
+    z_near = 0.18
+
+    for tex_name, b in batch_items:
+        tex_arr = textures[tex_name]
+        th, tw = tex_arr.shape[:2]
+        is_alpha = bool(b.get("alpha", False))
+
+        verts = np.asarray(b["vertices"], dtype=np.float32).reshape(-1, 3)
+        uvs = np.asarray(b["uvs"], dtype=np.float32).reshape(-1, 2)
+        cols = np.asarray(b["colors"], dtype=np.float32).reshape(-1, 3)
+
+        # Transform all vertices in this batch to camera space (x_cam, y_cam, z_fwd)
+        rel = verts - eye_v[None, :]
+        xc = rel @ right
+        yc = rel @ up
+        zc = rel @ fwd
+
+        # Reshape into triangles (T, 3, ...)
+        ntri = verts.shape[0] // 3
+        cam_v = np.stack([xc, yc, zc, uvs[:, 0], uvs[:, 1], cols[:, 0], cols[:, 1], cols[:, 2]], axis=-1).reshape(ntri, 3, 8)
+
+        # Quick reject triangles wholly behind near plane
+        max_z = np.max(cam_v[:, :, 2], axis=1)
+        vis_idx = np.where(max_z > z_near)[0]
+
+        for ti in vis_idx:
+            tri = cam_v[ti]
+            # Clip against near plane
+            clipped = clip_tri_near(tri[0], tri[1], tri[2], z_near)
+            for va, vb, vc in clipped:
+                # Project to screen
+                za, zb, zc_ = va[2], vb[2], vc[2]
+                sxa, sya = cx + (va[0] / za) * fx, cy - (va[1] / za) * fy
+                sxb, syb = cx + (vb[0] / zb) * fx, cy - (vb[1] / zb) * fy
+                sxc, syc = cx + (vc[0] / zc_) * fx, cy - (vc[1] / zc_) * fy
+
+                # Signed 2D area (backface cull for opaque meshes; alpha cutout double-sided)
+                area = (sxb - sxa) * (syc - sya) - (sxc - sxa) * (syb - sya)
+                if not is_alpha:
+                    # In screen space (Y down), CCW in 3D projects to negative signed area!
+                    if area >= -0.25:
+                        continue
+                else:
+                    if abs(area) < 0.25:
+                        continue
+
+                x0 = max(0, int(math.floor(min(sxa, sxb, sxc))))
+                x1 = min(W - 1, int(math.ceil(max(sxa, sxb, sxc))))
+                y0 = max(0, int(math.floor(min(sya, syb, syc))))
+                y1 = min(H - 1, int(math.ceil(max(sya, syb, syc))))
+                if x0 > x1 or y0 > y1:
+                    continue
+
+                # Vectorized barycentric rasterization over triangle bounding box
+                xs = np.arange(x0, x1 + 1, dtype=np.float32)[None, :] + 0.5
+                ys = np.arange(y0, y1 + 1, dtype=np.float32)[:, None] + 0.5
+
+                w0 = (sxb - xs) * (syc - ys) - (sxc - xs) * (syb - ys)
+                w1 = (sxc - xs) * (sya - ys) - (sxa - xs) * (syc - ys)
+                w2 = (sxa - xs) * (syb - ys) - (sxb - xs) * (sya - ys)
+
+                if area < 0:
+                    mask = (w0 <= 0.0) & (w1 <= 0.0) & (w2 <= 0.0)
+                else:
+                    mask = (w0 >= 0.0) & (w1 >= 0.0) & (w2 >= 0.0)
+                if not np.any(mask):
+                    continue
+
+                inv_a = 1.0 / area
+                l0 = w0[mask] * inv_a
+                l1 = w1[mask] * inv_a
+                l2 = w2[mask] * inv_a
+
+                # Perspective-correct interpolation via 1/z!
+                iza, izb, izc = 1.0 / za, 1.0 / zb, 1.0 / zc_
+                inv_z = l0 * iza + l1 * izb + l2 * izc
+                z_pix = 1.0 / (inv_z + 1e-9)
+
+                z_sub = zbuf[y0:y1 + 1, x0:x1 + 1]
+                z_pass = z_pix < z_sub[mask]
+                if not np.any(z_pass):
+                    continue
+
+                # Refine to pixels passing Z-test
+                my, mx = np.where(mask)
+                my = my[z_pass]
+                mx = mx[z_pass]
+                l0 = l0[z_pass] * iza
+                l1 = l1[z_pass] * izb
+                l2 = l2[z_pass] * izc
+                z_pix = z_pix[z_pass]
+
+                u = (l0 * va[3] + l1 * vb[3] + l2 * vc[3]) * z_pix
+                v = (l0 * va[4] + l1 * vb[4] + l2 * vc[4]) * z_pix
+                cr = (l0 * va[5] + l1 * vb[5] + l2 * vc[5]) * z_pix
+                cg = (l0 * va[6] + l1 * vb[6] + l2 * vc[6]) * z_pix
+                cb = (l0 * va[7] + l1 * vb[7] + l2 * vc[7]) * z_pix
+
+                # Bilinear texture lookup (zero blocky pixelation!)
+                uf = (u % 1.0) * (tw - 1)
+                vf = (v % 1.0) * (th - 1)
+                u0 = np.floor(uf).astype(np.int32) % tw
+                v0 = np.floor(vf).astype(np.int32) % th
+                u1 = (u0 + 1) % tw
+                v1 = (v0 + 1) % th
+                fu = (uf - np.floor(uf))[..., None]
+                fv = (vf - np.floor(vf))[..., None]
+
+                sample = (
+                    (tex_arr[v0, u0] * (1.0 - fu) + tex_arr[v0, u1] * fu) * (1.0 - fv)
+                    + (tex_arr[v1, u0] * (1.0 - fu) + tex_arr[v1, u1] * fu) * fv
+                )
+                if is_alpha:
+                    keep = sample[:, 3] > 0.45
+                    if not np.any(keep):
+                        continue
+                    my, mx, z_pix = my[keep], mx[keep], z_pix[keep]
+                    cr, cg, cb = cr[keep], cg[keep], cb[keep]
+                    sample = sample[keep]
+
+                # Multiply texture by baked vertex lighting & apply exponential chasm storm fog
+                lit = sample[:, :3] * np.stack([cr, cg, cb], axis=-1)
+                fog_f = np.exp(-((fog_density * z_pix) ** 2))
+                final_c = lit * fog_f[:, None] + fog_col[None, :] * (1.0 - fog_f[:, None])
+
+                gy = y0 + my
+                gx = x0 + mx
+                zbuf[gy, gx] = z_pix
+                fb[gy, gx] = final_c
+
+    # Tone-polish + save 1366x768 crisp PNG with subtle MBSE studio caption bar at bottom-left
+    img_u8 = np.clip(np.round(fb * 255.0), 0, 255).astype(np.uint8)
+    im = Image.fromarray(img_u8, mode="RGB")
+    draw = ImageDraw.Draw(im, "RGBA")
+    draw.rectangle([18, 16, 560, 56], fill=(12, 14, 22, 185), outline=(188, 144, 62, 220), width=2)
+    draw.text((32, 28), f"FORSAKEN KINGDOM (v0.00.00.00.1) | {title}", fill=(244, 214, 142, 255))
+    im.save(out_path, "PNG", optimize=True)
+    print(f"Rendered {os.path.basename(out_path)} ({W}x{H}) in {time.time() - t0:.2f}s")
+
+
+def main():
+    with open(DATA_PATH, "r", encoding="utf-8") as f:
+        level = json.load(f)
+    textures, sky = load_textures(level["batches"], level["meta"]["skybox"])
+
+    vistas = [
+        ("05_vista_citadel_courtyard.png",
+         "Citadel Inner Yard -> Grand Cathedral & Chasm Viaduct",
+         (0.0, 2.0, 12.2), 0.0, 0.08),
+        ("06_vista_crimson_cathedral.png",
+         "Temple I: Grand Cathedral of the Crimson Star (Grand Hall)",
+         (0.0, 3.6, -32.0), 0.0, 0.11),
+        ("07_vista_molten_temple.png",
+         "Temple III: Temple of the Molten Maw (Lava Crucible)",
+         (34.5, 2.2, 0.0), math.pi / 2.0, 0.06),
+        ("08_vista_azure_sanctum.png",
+         "Temple II: Sanctum of the Azure Tide (Open-Oculus Water Temple)",
+         (-34.8, 2.4, 3.5), -math.pi * 0.56, 0.06),
+        ("09_vista_chasm_viaducts_towers.png",
+         "Bastion Parapet -> Sky-Bridge, Gargoyle Spire & Bottomless Chasm",
+         (-39.0, 10.2, -31.5), 1.05, -0.09),
+        ("10_vista_dungeon_and_crypt.png",
+         "Temple V: Crypt-Temple of the Twin Knights (Subterranean Dungeon)",
+         (12.2, -3.1, 46.0), math.pi / 2.0, 0.06),
+        ("11_vista_cloister_yard.png",
+         "Temple IV: Cloister of the Overgrown Vault (Mossy Inner Yard)",
+         (-22.0, 2.0, 36.2), math.pi, 0.05),
+        ("12_vista_dungeon_corridor.png",
+         "Vaulted Dungeon Corridors & Raised Portcullis Passage (Y=-5m)",
+         (0.0, -3.1, 29.8), math.pi, 0.03),
+    ]
+    for fname, title, eye, yaw, pitch in vistas:
+        render_vista(level, textures, sky, eye, yaw, pitch, os.path.join(PREV_DIR, fname), title)
+
+
+if __name__ == "__main__":
+    main()
