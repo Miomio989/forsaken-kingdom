@@ -1,8 +1,7 @@
 **Versions history and changelog:**
 
-v0.00.00.00.1: ...
-(Nothing yet; write here in English only when updating; do micro-updates within the same new version and push in small portions, updating the current version note along with it.)
-
+v0.00.00.00.1:
+- [Update 1] Established project scaffolding (requirements, asset/engine/tools layout) and built the MBSE Vector-to-Painterly CG Texture Foundry (SVG 2.0 vector architecture + 2x supersampled resvg rasterization + seamless multi-octave fBm/Voronoi normal-mapped painterly shading). Generated Batch 1 core masonry, timber-plaster, mossy stone, riveted iron, trident crest, reinforced oak door, carved sandstone, and structural floor textures at 512x512 with dev preview sheet (`visual-preview/01_stone_masonry_sheet.png`).
 ---
 
 [The work guidelines are crucial; study them thoroughly before even considering starting any work or project-related reasoning.] **[工作指南至關重要；在考慮開始任何工作或專案相關推理之前，請先徹底研讀。]**
