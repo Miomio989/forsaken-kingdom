@@ -478,7 +478,7 @@ def export_and_beauty():
         export_obj(local, os.path.join(OBJ, f"weapon_{name}.obj.gz"), f"weapon_{name}")
         # standalone 3/4 turntable beauty of the weapon model (no arm)
         if name == "crossbow":
-            M2 = xf(mat_ry(-0.75), mat_rx(0.38)); eye, tgt, fov = (0, 0.15, 1.45), (0, -0.02, -0.05), 36
+            M2 = xf(mat_ry(-0.75), mat_rx(0.38)); eye, tgt, fov = (0, 0.22, 2.15), (0.02, 0.0, -0.1), 36
         else:
             M2 = xf(mat_ry(-0.7), mat_t(0, -0.30 if name == "staff" else -0.2, 0)); eye, tgt, fov = (0, 0.18, 1.9 if name == "staff" else 1.25), (0, 0.18, 0), 36
         bm = place(local, M2)
