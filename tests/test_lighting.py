@@ -99,6 +99,23 @@ def test_dynamic_lights():
     assert not d.items, "flash must expire"
 
 
+def test_v4_props_ui_and_catacomb_balcony():
+    lv = json.load(open(os.path.join(ROOT, "data", "level_01.json")))
+    pmeta = json.load(open(os.path.join(ROOT, "assets", "sprites", "props", "props.json")))
+    used = {p["type"] for p in lv["props"]}
+    assert {"gargoyle_statue", "iron_cage_skull", "arcane_pedestal"} <= used and len(used) >= 12, used
+    ui_dir = os.path.join(ROOT, "assets", "ui")
+    for fn in ("ui_zone_plaque.png", "ui_telemetry_bar.png", "ui_controls_strip.png",
+               "ui_minimap_frame.png", "ui_toast_banner.png", "ui_crosshair.png"):
+        assert os.path.exists(os.path.join(ui_dir, fn)), f"missing UI asset {fn}"
+    # Walk south through the Vaulted Dungeon Corridors straight into the new Abyssal Catacomb Balcony
+    w = PhysicsWorld(lv); p = w.create_player()
+    p.x, p.y, p.z, p.yaw, p.on_ground = 0.0, -5.0, 32.0, math.pi, True
+    for _ in range(260):
+        w.step(p, 1 / 60, move_fwd=1.0, sprint=True)
+    assert p.z > 52.0 and not p.dead and "Abyssal" in p.current_zone, (p.z, p.y, p.current_zone)
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

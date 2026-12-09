@@ -529,10 +529,11 @@ class LevelBuilder:
                         tread_tex="flat_stone_bricks", side_tex="wall_stone_ashlar")
 
         # Cathedral Exterior Walls (South Facade with monumental arched portal, East/West with side exits, North Stained Glass Apse!)
+        # Rise cleanly to cy + 16.8 to support the soaring ribbed vaulted ceiling & outer weather roof seamlessly!
         # South Facade (left & right of 8m wide portal)
-        self.add_box(-18, cy, -29.5, -4.5, cy + 13.0, -28.0, tex="wall_stone_ashlar", uv_scale=4.5)
-        self.add_box(4.5, cy, -29.5, 18, cy + 13.0, -28.0, tex="wall_stone_ashlar", uv_scale=4.5)
-        self.add_box(-4.5, cy + 6.5, -29.5, 4.5, cy + 13.0, -28.0, tex="wall_stone_ashlar", uv_scale=4.5)
+        self.add_box(-18, cy, -29.5, -4.5, cy + 16.8, -28.0, tex="wall_stone_ashlar", uv_scale=4.5)
+        self.add_box(4.5, cy, -29.5, 18, cy + 16.8, -28.0, tex="wall_stone_ashlar", uv_scale=4.5)
+        self.add_box(-4.5, cy + 6.5, -29.5, 4.5, cy + 16.8, -28.0, tex="wall_stone_ashlar", uv_scale=4.5)
         # Twin towering cathedral facade stained glass rosettes above entry
         self.add_box(-14.5, cy + 4.5, -28.05, -7.5, cy + 11.2, -27.92, tex="wall_stained_glass_arch",
                      fit_faces={"S", "N"}, faces="SN", collide=False)
@@ -542,16 +543,16 @@ class LevelBuilder:
         for sx in (-1, 1):
             wx0 = -18.0 if sx < 0 else 16.5
             wx1 = -16.5 if sx < 0 else 18.0
-            self.add_box(wx0, cy, -34.0, wx1, cy + 13.0, -28.0, tex="wall_stone_ashlar", uv_scale=4.5)
-            self.add_box(wx0, cy, -66.0, wx1, cy + 13.0, -40.5, tex="wall_stone_ashlar", uv_scale=4.5)
+            self.add_box(wx0, cy, -34.0, wx1, cy + 16.8, -28.0, tex="wall_stone_ashlar", uv_scale=4.5)
+            self.add_box(wx0, cy, -66.0, wx1, cy + 16.8, -40.5, tex="wall_stone_ashlar", uv_scale=4.5)
             # Mid lintel separating Ground Transept (y=1.6..7.2) from Upper Sky-Bridge Gallery Portal (y=8.0..12.8)!
             self.add_box(wx0, 7.2, -40.5, wx1, 8.0, -34.0, tex="wall_iron_rivets", top_tex="flat_iron_grate", uv_scale=3.5)
-            self.add_box(wx0, 12.8, -40.5, wx1, cy + 13.0, -34.0, tex="wall_stone_ashlar", uv_scale=4.0)
+            self.add_box(wx0, 12.8, -40.5, wx1, cy + 16.8, -34.0, tex="wall_stone_ashlar", uv_scale=4.0)
             # Exterior Gothic buttress piers & stained glass windows on Cathedral flanks
             ex_face = "W" if sx < 0 else "E"
             ex_x = -18.05 if sx < 0 else 18.05
             for bz in (-45.0, -53.0, -61.0):
-                self.add_box(ex_x - 0.85, cy, bz - 0.85, ex_x + 0.85, cy + 12.2, bz + 0.85,
+                self.add_box(ex_x - 0.85, cy, bz - 0.85, ex_x + 0.85, cy + 16.2, bz + 0.85,
                              tex="wall_stone_ashlar", uv_scale=4.0, collide=False)
                 self.add_box(ex_x - 0.08, cy + 4.2, bz - 3.6, ex_x + 0.08, cy + 10.6, bz - 1.1,
                              tex="wall_stained_glass_arch", fit_faces={ex_face}, faces=ex_face, collide=False,
@@ -575,7 +576,7 @@ class LevelBuilder:
         self.add_box(-16.5, 8.0, -35.15, 16.5, 8.95, -34.8, tex="wall_iron_rivets", uv_scale=2.5)
 
         # North Apse Wall — Colossal Triptych of Stained Glass Windows!
-        self.add_box(-18, cy, -66.0, 18, cy + 13.0, -64.5, tex="wall_stone_ashlar", uv_scale=4.5)
+        self.add_box(-18, cy, -66.0, 18, cy + 16.8, -64.5, tex="wall_stone_ashlar", uv_scale=4.5)
         self.add_box(-4.2, cy + 2.8, -64.45, 4.2, cy + 11.8, -64.32, tex="wall_stained_glass_eye",
                      fit_faces={"S"}, faces="S", collide=False, bottom_ao=1.6, top_ao=1.75)
         self.add_box(-13.2, cy + 2.8, -64.45, -6.2, cy + 10.6, -64.32, tex="wall_stained_glass_arch",

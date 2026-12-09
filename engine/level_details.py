@@ -552,16 +552,16 @@ def catacomb_balcony(lb, dy_fl: float = -5.0):
         # Sculpted round colonnade columns carrying the open Gothic chasm canopy
         for cz in (z0 + 4.5, z0 + 9.5, z1 - 0.8):
             round_column(lb, sx * 5.0, dy_fl, cz, 0.56, 6.2, tex="wall_stone_ashlar", cap_tex="flat_obsidian_panel")
-        # Side upper iron portcullis valance framing the storm abyss!
+        # Side upper iron portcullis valance framing the storm abyss (true-scale vertical bars!)
         lb.add_box(wx0 + 0.42, dy_fl + 4.4, z0 + 5.0, wx0 + 0.56, dy_fl + 6.1, z1 - 1.2,
-                   tex="wall_iron_portcullis", fit_faces={"E", "W"}, faces="EW", collide=False)
+                   tex="wall_iron_portcullis", uv_scale=2.2, faces="EW", collide=False)
 
     # South dramatic chasm overlook parapet (open panoramic view straight into the tempest void!)
     lb.add_box(-5.6, dy_fl, z1 - 0.9, 5.6, dy_fl + 1.12, z1, tex="wall_stone_ashlar", top_tex="flat_obsidian_panel", uv_scale=3.0)
     # South grand pointed Gothic portal arch framing the storm horizon
     lb.add_arch_frame(0.0, dy_fl, z1 - 0.5, 10.6, 6.4, 1.0, axis="z", tex="wall_stone_ashlar", pillar_w=0.9, collide=False)
     lb.add_box(-4.2, dy_fl + 4.3, z1 - 0.55, 4.2, dy_fl + 6.0, z1 - 0.42,
-               tex="wall_iron_portcullis", fit_faces={"N", "S"}, faces="NS", collide=False)
+               tex="wall_iron_portcullis", uv_scale=2.2, faces="NS", collide=False)
 
     # Roof canopy + Gothic peaked spire over the outer balcony (leaves sides & south open to storm lightning!)
     lb.add_box(-5.8, dy_fl + 6.0, z0, 5.8, dy_fl + 7.2, z1 + 0.2, tex="wall_stone_ashlar",

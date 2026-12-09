@@ -265,7 +265,12 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
                     cr, cg, cb = cr[keep], cg[keep], cb[keep]
                     sample = sample[keep]
 
-                # Multiply texture by baked vertex lighting & apply exponential chasm storm fog
+                # Multiply texture by baked sector lighting + Build-Engine distance depth-cueing & chasm storm fog
+                is_em = tex_name in LT.EMISSIVE_TEX
+                if not is_em:
+                    dt_s = np.clip((z_pix - 10.0) / 56.0, 0.0, 1.0)
+                    d_shade = 1.0 - 0.38 * (dt_s * dt_s * (3.0 - 2.0 * dt_s))
+                    cr, cg, cb = cr * d_shade, cg * d_shade, cb * d_shade
                 lit = sample[:, :3] * np.stack([cr, cg, cb], axis=-1)
                 fog_f = np.exp(-((fog_density * z_pix) ** 2))
                 final_c = lit * fog_f[:, None] + fog_col[None, :] * (1.0 - fog_f[:, None])
@@ -321,7 +326,7 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
             lcol = LT.mix_vertices(pr["_ch"][:, None, :], wts)[0]
             if dyn.items:
                 lcol = lcol + dyn.total_at(np.array([[pr["x"], pr["y"] + 0.5 * h_m, pr["z"]]], np.float32))[0]
-            lcol = np.maximum(LT.tonemap(lcol), 0.80 if any(k in pr["type"] for k in ("torch", "brazier", "censer", "chandelier")) else 0.16)
+            lcol = np.maximum(LT.tonemap(lcol), 0.82 if any(k in pr["type"] for k in ("torch", "brazier", "censer", "chandelier", "cage", "arcane")) else 0.16)
             col = smp[:, :3] * tint[None, :] * lcol[None, :]
             ff = math.exp(-((fog_density * zc0) ** 2))
             col = col * ff + fog_col[None, :] * (1 - ff)
@@ -344,9 +349,24 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
             fa[..., :3] = np.clip(fa[..., :3] + fa[..., 3:4] * np.asarray(light.get("flash_col", (1, 1, 1)), np.float32) * fl * 0.30, 0, 1)
         frm = Image.fromarray(np.clip(fa * 255 + 0.5, 0, 255).astype(np.uint8), "RGBA")
         im = im.convert("RGBA"); im.alpha_composite(frm, (int(wmeta.get("screen_cx", 0.5) * W - frm.width / 2), 0)); im = im.convert("RGB")
-    draw = ImageDraw.Draw(im, "RGBA")
-    draw.rectangle([18, 16, 560, 56], fill=(12, 14, 22, 185), outline=(188, 144, 62, 220), width=2)
-    draw.text((32, 28), f"FORSAKEN KINGDOM (v0.00.00.00.3) | {title}", fill=(244, 214, 142, 255))
+    # Composite MBSE pre-rendered Gothic crosshair & sculpted top-left plaque
+    ui_dir = os.path.join(ROOT, "assets", "ui")
+    im_rgba = im.convert("RGBA")
+    xh_p = os.path.join(ui_dir, "ui_crosshair.png")
+    if weapon and os.path.exists(xh_p):
+        xh = Image.open(xh_p).convert("RGBA")
+        im_rgba.alpha_composite(xh, ((W - xh.width) // 2, (H - xh.height) // 2))
+    pl_p = os.path.join(ui_dir, "ui_zone_plaque.png")
+    if os.path.exists(pl_p):
+        pl = Image.open(pl_p).convert("RGBA").resize((660, 56), Image.Resampling.LANCZOS)
+        im_rgba.alpha_composite(pl, (12, 10))
+        draw = ImageDraw.Draw(im_rgba, "RGBA")
+        draw.text((36, 30), f"FORSAKEN KINGDOM (v0.00.00.00.4) | {title}", fill=(246, 218, 146, 255))
+    else:
+        draw = ImageDraw.Draw(im_rgba, "RGBA")
+        draw.rectangle([18, 16, 620, 56], fill=(12, 14, 22, 185), outline=(188, 144, 62, 220), width=2)
+        draw.text((32, 28), f"FORSAKEN KINGDOM (v0.00.00.00.4) | {title}", fill=(244, 214, 142, 255))
+    im = im_rgba.convert("RGB")
     im.save(out_path, "PNG", optimize=True)
     print(f"Rendered {os.path.basename(out_path)} ({W}x{H}) in {time.time() - t0:.2f}s")
 
@@ -408,8 +428,8 @@ def main():
     V.append(("09_vista_chasm_viaducts_towers.png", "Bastion Parapet -> Sky-Bridge & Bottomless Chasm | LIGHTNING STRIKE | Wand fire",
               eye, yaw, pit, ("wand", 5), dict(t=5.0, flash=0.95, dyn=_shot(eye, yaw, pit, AMBER, 28.0, 0.05), weapon_flash=0.8, flash_col=AMBER)))
     eye, yaw, pit = (12.2, -3.1, 46.0), math.pi / 2.0, 0.06
-    V.append(("10_vista_dungeon_and_crypt.png", "Temple V: Crypt-Temple of the Twin Knights | faulty tubes & braziers | Crossbow release",
-              eye, yaw, pit, ("crossbow", 3), dict(t=6.3, flash=0.0, dyn=_shot(eye, yaw, pit, GREEN, 14.0, 0.05, 12.0), weapon_flash=0.9, flash_col=GREEN)))
+    V.append(("10_vista_dungeon_and_crypt.png", "Temple V: Crypt-Temple of the Twin Knights | skull cages & braziers | Crossbow release",
+              eye, yaw, pit, ("crossbow", 4), dict(t=6.3, flash=0.0, dyn=_shot(eye, yaw, pit, GREEN, 14.0, 0.05, 12.0), weapon_flash=0.9, flash_col=GREEN)))
     eye, yaw, pit = (-22.0, 2.0, 36.2), math.pi, 0.05
     V.append(("11_vista_cloister_yard.png", "Temple IV: Cloister of the Overgrown Vault | Staff",
               eye, yaw, pit, ("staff", 1), dict(t=1.7, flash=0.0)))
@@ -425,10 +445,13 @@ def main():
     V.append(("19_vista_reliquary_pavilion.png", "NEW | Reliquary Pavilion of the Drowned Saint: candle light, stained glass | Wand",
               eye, yaw, pit, ("wand", 0), dict(t=2.0, flash=0.0)))
     eye, yaw, pit = (24.5, 2.0, -21.5), math.pi / 2, 0.02
-    V.append(("20_vista_belvedere_chasm_view.png", "NEW | Thunder Spire: parapets over the abyss, storm light | Staff strike",
+    V.append(("20_vista_belvedere_chasm_view.png", "Thunder Spire: arcane pedestals, parapets over the abyss | Staff strike",
               eye, yaw, pit, ("staff", 6), dict(t=9.4, flash=0.0, dyn=_shot(eye, yaw, pit, BLUE, 12.0, 0.08, 14.0), weapon_flash=0.8, flash_col=BLUE)))
+    eye, yaw, pit = (0.0, -3.1, 50.8), math.pi, 0.05
+    V.append(("21_vista_abyssal_catacomb_balcony.png", "NEW | Abyssal Catacomb Balcony: winged guardians, skull cages & storm chasm | Crossbow",
+              eye, yaw, pit, ("crossbow", 0), dict(t=5.1, flash=0.55)))
     vistas = V
-    with Pool(4, initializer=_init) as pool:
+    with Pool(2, initializer=_init) as pool:
         for name in pool.imap_unordered(_job, vistas):
             print("done", name, flush=True)
 
