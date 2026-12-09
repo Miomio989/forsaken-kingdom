@@ -1159,20 +1159,19 @@ class LevelBuilder:
 
     def bake_lighting_and_export(self, out_json: str):
         """
-        Bake directional stormy sky light + warm/cool bounce + vertical AO + all point lights
-        into per-vertex RGB colors, pack into compact texture-batched arrays, and export JSON.
+        Compile the level: texture-batched triangle buffers + the MBSE sector-light channels (engine/lighting.py).
+        Every vertex receives six RGB light channels (static / flame / candle / pulse / fault / sky) baked with real
+        ray-cast occlusion against the AABB colliders; they are stored in data/level_01_light.npz (uint8, compressed)
+        and animated at run time.  The JSON keeps a merged `colors` array (all channels at weight 1) as a
+        fixed-function fallback / tooling input.
         """
-        # Prepare numpy arrays for vectorized lighting over all lights at once
-        l_pos = np.array([l["pos"] for l in self.lights], dtype=np.float32)       # (L, 3)
-        l_col = np.array([l["color"] for l in self.lights], dtype=np.float32)     # (L, 3)
-        l_rad = np.array([l["radius"] for l in self.lights], dtype=np.float32)    # (L,)
-        l_int = np.array([l["intensity"] for l in self.lights], dtype=np.float32) # (L,)
-
-        sun_dir = np.array([-0.42, 0.80, -0.42], dtype=np.float32)
-        sun_dir /= np.linalg.norm(sun_dir)
-
+        from engine import lighting as LT
+        LT.assign_styles(self.lights)
         batches = {}
+        lit_arrays = {}
         total_tris = 0
+        t0 = __import__("time").time()
+        wref = np.ones(LT.NCH, np.float32)
         for tex, verts in self.tris.items():
             n = len(verts)
             total_tris += n // 3
@@ -1180,54 +1179,25 @@ class LevelBuilder:
             nrm = np.array([v[1] for v in verts], dtype=np.float32)    # (N, 3)
             uvs = np.array([v[2] for v in verts], dtype=np.float32)    # (N, 2)
             ao = np.array([v[3] for v in verts], dtype=np.float32)     # (N,)
-
-            # Base atmospheric lighting (cool silver-slate storm sky + soft ambient fill)
-            ndotl = np.clip(nrm @ sun_dir, 0.0, 1.0)
-            up_hemi = np.clip(nrm[:, 1] * 0.5 + 0.5, 0.0, 1.0)
-            # Depth attenuation into the bottomless chasm (y < -4 gets dramatic brooding abyssal fade)
-            chasm_atten = np.clip((pos[:, 1] + 28.0) / 26.0, 0.14, 1.0)
-
-            col = np.zeros((n, 3), dtype=np.float32)
-            # Hemisphere ambient: cool stormy blue-silver zenith, shadowy slate nadir
-            col[:, 0] = (0.24 + 0.16 * up_hemi + 0.36 * ndotl) * ao * chasm_atten
-            col[:, 1] = (0.26 + 0.18 * up_hemi + 0.38 * ndotl) * ao * chasm_atten
-            col[:, 2] = (0.31 + 0.22 * up_hemi + 0.43 * ndotl) * ao * chasm_atten
-
-            # Self-emissive textures stay brilliantly vivid!
-            if tex in ("flat_lava_magma", "flat_cobalt_water", "wall_stained_glass_arch", "wall_stained_glass_eye"):
-                col = np.maximum(col, np.array([0.88, 0.88, 0.90], dtype=np.float32))
-
-            # Vectorized point-light accumulation (in chunks to keep memory crisp)
-            chunk = 4096
-            for s in range(0, n, chunk):
-                e = min(n, s + chunk)
-                p = pos[s:e, None, :]    # (C, 1, 3)
-                nr = nrm[s:e, None, :]   # (C, 1, 3)
-                diff = l_pos[None, :, :] - p   # (C, L, 3)
-                dist2 = np.sum(diff * diff, axis=-1) + 0.25
-                dist = np.sqrt(dist2)
-                att = np.clip(1.0 - dist / l_rad[None, :], 0.0, 1.0)
-                att = (att * att) * l_int[None, :]
-                ldir = diff / dist[..., None]
-                nd = np.clip(np.sum(nr * ldir, axis=-1) * 0.72 + 0.28, 0.0, 1.0)
-                contrib = (att * nd)[..., None] * l_col[None, :, :]
-                col[s:e] += np.sum(contrib, axis=1)
-
-            # Soft filmic tone clamp preserving vibrant highlights
-            col = np.clip(col / (1.0 + col * 0.22) * 1.18, 0.05, 1.35)
-
-            # Round floats to 3 decimals for clean compact JSON (< 4 MB!)
+            ch = LT.bake_vertices(pos, nrm, ao, self.lights, self.colliders, tex)
+            emis = np.full(n, 0.85 if tex in LT.EMISSIVE_TEX else 0.0, np.float32)
+            lit_arrays[tex + "|lc"] = LT.pack_u8(ch, emis)
+            lit_arrays[tex + "|nrm"] = np.clip(np.round(nrm * 127.0), -127, 127).astype(np.int8)
+            col = LT.tonemap(LT.mix_vertices(ch, wref))
             batches[tex] = {
                 "vertices": np.round(pos, 3).ravel().tolist(),
                 "uvs": np.round(uvs, 3).ravel().tolist(),
                 "colors": np.round(col, 3).ravel().tolist(),
                 "alpha": (tex == "wall_iron_portcullis"),
             }
+            print(f"  baked {tex:28s} {n:7d} verts  ({__import__('time').time() - t0:5.1f}s)")
 
+        light_file = os.path.splitext(out_json)[0] + "_light.npz"
+        np.savez_compressed(light_file, **lit_arrays)
         payload = {
             "meta": {
                 "title": "Forsaken Kingdom - Level 01: Citadel of the Forsaken Chasm",
-                "version": "v0.00.00.00.2",
+                "version": "v0.00.00.00.3",
                 "spawn": {"pos": [0.0, 1.75, 10.5], "yaw": 0.0, "pitch": 0.04},
                 "chasm_kill_y": -20.0,
                 "chasm_fog_start_y": -6.0,
@@ -1236,6 +1206,8 @@ class LevelBuilder:
                 "texture_count": len(batches),
                 "collider_count": len(self.colliders),
                 "prop_count": len(self.props),
+                "light_count": len(self.lights),
+                "lighting": {"file": os.path.basename(light_file), "channels": list(LT.CHANNELS)},
             },
             "zones": self.zones,
             "lights": self.lights,
@@ -1245,9 +1217,9 @@ class LevelBuilder:
         }
         with open(out_json, "w", encoding="utf-8") as f:
             json.dump(payload, f, separators=(",", ":"))
-        sz_mb = os.path.getsize(out_json) / (1024 * 1024)
+        sz_mb = (os.path.getsize(out_json) + os.path.getsize(light_file)) / (1024 * 1024)
         print(f"Compiled {out_json}: {total_tris} triangles across {len(batches)} textures, "
-              f"{len(self.colliders)} colliders, {len(self.lights)} baked lights ({sz_mb:.2f} MB)")
+              f"{len(self.colliders)} colliders, {len(self.lights)} lights x 6 channels ({sz_mb:.2f} MB)")
 
     def render_blueprint(self, out_path: str):
         """Render an architectural studio plan diagram of the Citadel for ./visual-preview/."""

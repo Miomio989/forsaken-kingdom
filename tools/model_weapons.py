@@ -22,7 +22,8 @@ OUT = os.path.join(ROOT, "assets", "sprites", "weapons")
 FXOUT = os.path.join(ROOT, "assets", "sprites", "fx")
 OBJ = os.path.join(ROOT, "dev_assets", "models")
 PREV = os.path.join(ROOT, "visual-preview")
-W, H, SS = 768, 576, 3
+W, H, SS = 960, 576, 3          # 5:3 canvas: wide enough to place the weapon right of centre (Duke 3D style)
+SCREEN_CX = 0.60                  # horizontal screen position (fraction of width) of the frame centre
 CAM = dict(eye=(0, 0, 0), target=(0, 0, -1), fov=44.0)
 _M = {}
 
@@ -86,16 +87,16 @@ def fist(shaft_r, M, axis_tilt=0.0):
     return place(ms, M)
 
 
-def arm(wrist_w, shoulder, M_unused=None):
+def arm(wrist_w, shoulder, k=1.0):
     m = mats(); wrist_w = np.asarray(wrist_w, float); sh = np.asarray(shoulder, float)
     d = sh - wrist_w
     pts = [wrist_w, wrist_w + d * 0.30 + np.array([0, -0.02, 0.0]), wrist_w + d * 0.66, sh]
     path = catmull(pts, 44)
-    r = np.linspace(0.044, 0.074, 44)
+    r = np.linspace(0.044, 0.074, 44) * k
     ms = sweep(path, r, r, m["sleeve"], segs=18, uv=(2, 3), caps=False)
-    ms += sweep(path[:20], r[:20] + 0.008, r[:20] + 0.008, m["steel"], segs=20, uv=(2, 1))
-    for k in (0, 6, 12, 19):
-        ms += sweep(path[max(0, k - 1):k + 2], r[k] + 0.0125, r[k] + 0.0125, m["gold"], segs=20)
+    ms += sweep(path[:20], r[:20] + 0.008 * k, r[:20] + 0.008 * k, m["steel"], segs=20, uv=(2, 1))
+    for j in (0, 6, 12, 19):
+        ms += sweep(path[max(0, j - 1):j + 2], r[j] + 0.0125 * k, r[j] + 0.0125 * k, m["gold"], segs=20)
     return ms
 
 
@@ -244,9 +245,10 @@ def wmat(pos, off, rot, sc):
 
 
 CFG = {
-    "staff": dict(model=staff_model, pos=(0.20, -0.37, -1.15), sc=1.15, base_rot=(0.0, 0.0, 0.10), shoulder=(0.75, -1.0, 0.55)),
-    "wand": dict(model=wand_model, pos=(0.17, -0.27, -1.05), sc=1.25, base_rot=(0.0, 0.0, 0.06), shoulder=(0.80, -0.95, 0.45)),
-    "crossbow": dict(model=crossbow_model, pos=(0.0, 0.02, -1.15), sc=1.25, base_rot=(0.20, 0.0, 0.0), shoulder=(0.55, -0.95, 0.40)),
+    "staff": dict(model=staff_model, pos=(0.20, -0.37, -1.15), sc=1.15, base_rot=(0.0, 0.0, 0.17), shoulder=(0.85, -1.0, 0.55)),
+    "wand": dict(model=wand_model, pos=(0.17, -0.27, -1.05), sc=1.25, base_rot=(0.0, 0.0, 0.14), shoulder=(0.90, -0.95, 0.45)),
+    # crossbow: FPS "equipped weapon" framing - held low-right, muzzle foreshortened toward the crosshair, hand at the bottom edge
+    "crossbow": dict(model=crossbow_model, pos=(0.36, -0.37, -1.95), sc=1.9, base_rot=(0.42, 0.26, -0.04), shoulder=(1.5, -1.9, 0.9), offk=1.52),
 }
 
 
@@ -284,7 +286,8 @@ def poses(name):
 
 def build_frame(name, p):
     cfg = CFG[name]
-    M = wmat(cfg["pos"], p["off"], tuple(a + b for a, b in zip(p["rot"], cfg["base_rot"])), cfg["sc"])
+    ok = cfg.get("offk", 1.0)
+    M = wmat(cfg["pos"], tuple(o * ok for o in p["off"]), tuple(a + b for a, b in zip(p["rot"], cfg["base_rot"])), cfg["sc"])
     local, fxpos, wrist, shaft_r = cfg["model"](p)
     ms = place(local, M)
     if name == "crossbow":
@@ -294,7 +297,7 @@ def build_frame(name, p):
     else:
         ms += fist(shaft_r, M)
         wrist_w = tf(M, wrist)
-    ms += arm(wrist_w, cfg["shoulder"])
+    ms += arm(wrist_w, cfg["shoulder"], cfg["sc"] / 1.25)
     return ms, tf(M, fxpos), M
 
 
@@ -410,7 +413,7 @@ def make_sprites(names=("staff", "wand", "crossbow")):
             for i, (a, t, p) in enumerate(P):
                 anims.setdefault(a, {"frames": [], "tics": []}); anims[a]["frames"].append(i); anims[a]["tics"].append(t)
             meta_all[name] = dict(file=f"weapon_{name}.png", frame_w=W, frame_h=H, cols=cols, rows=rows, anims=anims,
-                                  triangles=res[0][3], anchor=[W // 2, H])
+                                  triangles=res[0][3], anchor=[W // 2, H], screen_cx=SCREEN_CX)
             print(f"[{name}] {len(res)} frames, {res[0][3]} tris/frame, {time.time() - t0:.1f}s")
     with open(os.path.join(OUT, "weapons.json"), "w") as f:
         json.dump(meta_all, f, indent=1)

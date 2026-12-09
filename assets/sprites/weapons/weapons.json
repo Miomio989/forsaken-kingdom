@@ -1,7 +1,7 @@
 {
  "staff": {
   "file": "weapon_staff.png",
-  "frame_w": 768,
+  "frame_w": 960,
   "frame_h": 576,
   "cols": 4,
   "rows": 3,
@@ -41,13 +41,14 @@
   },
   "triangles": 20076,
   "anchor": [
-   384,
+   480,
    576
-  ]
+  ],
+  "screen_cx": 0.6
  },
  "wand": {
   "file": "weapon_wand.png",
-  "frame_w": 768,
+  "frame_w": 960,
   "frame_h": 576,
   "cols": 4,
   "rows": 3,
@@ -85,13 +86,14 @@
   },
   "triangles": 19052,
   "anchor": [
-   384,
+   480,
    576
-  ]
+  ],
+  "screen_cx": 0.6
  },
  "crossbow": {
   "file": "weapon_crossbow.png",
-  "frame_w": 768,
+  "frame_w": 960,
   "frame_h": 576,
   "cols": 4,
   "rows": 3,
@@ -129,8 +131,9 @@
   },
   "triangles": 20948,
   "anchor": [
-   384,
+   480,
    576
-  ]
+  ],
+  "screen_cx": 0.6
  }
 }
