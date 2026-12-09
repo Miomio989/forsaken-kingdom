@@ -38,7 +38,7 @@ PATTERNS = {
     "fault":  "mmmmmmmmaaammmmmmmmmmmmmmaaamamaaammmmmmmmmmmmmmmmmmmmmmmaaaaammmmmm",
 }
 _PAT = {k: np.array([(ord(c) - 97) / 12.0 for c in v], np.float32) for k, v in PATTERNS.items()}
-STYLE_TO_CH = {"steady": CH_STATIC, "flame": CH_FLAME, "candle": CH_CANDLE, "pulse": CH_PULSE, "glow": CH_PULSE,
+STYLE_TO_CH = {"storm": CH_SKY, "steady": CH_STATIC, "flame": CH_FLAME, "candle": CH_CANDLE, "pulse": CH_PULSE, "glow": CH_PULSE,
                "fault": CH_FAULT}
 _FPS = {"flame": 10.0, "candle": 8.0, "pulse": 5.0, "fault": 7.0}
 

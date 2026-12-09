@@ -56,7 +56,11 @@ class LevelBuilder:
         self.props: list[dict] = []
 
     def add_light(self, x: float, y: float, z: float, rgb=(1.0, 0.72, 0.36),
-                  radius: float = 16.0, intensity: float = 1.25):
+                  radius: float = 16.0, intensity: float = 1.25, style: str | None = None):
+        if style:
+            self.lights.append({"pos": [round(x, 3), round(y, 3), round(z, 3)], "color": list(rgb),
+                                "radius": radius, "intensity": intensity, "style": style})
+            return
         self.lights.append({
             "pos": [round(x, 2), round(y, 2), round(z, 2)],
             "color": [round(rgb[0], 3), round(rgb[1], 3), round(rgb[2], 3)],
@@ -1106,17 +1110,25 @@ class LevelBuilder:
         self.add_stairs(18.0, 0.0, -39.5, 22.0, 1.6, -34.5, direction="W", steps=5,
                         tread_tex="flat_stone_bricks", side_tex="wall_stone_ashlar", balustrade=False)
         # 6. West North-South Causeway: Tower 1 South (-46,-26) -> Temple 2 North (-46,-14)
-        self.add_viaduct(-46.0, -26.0, -46.0, -14.0, y=0.0, width=5.6,
+        # (split by the Reliquary Pavilion landing at z=-24.9..-18.1, see level_details.belvederes)
+        self.add_viaduct(-46.0, -26.0, -46.0, -24.9, y=0.0, width=5.6,
                          deck_tex="flat_stone_bricks", side_tex="wall_stone_ashlar",
-                         parapet=True, piers=True, open_gaps=True, lamp_rgb=(0.35, 0.65, 1.0))
+                         parapet=True, piers=False, open_gaps=False, lamp_rgb=(0.35, 0.65, 1.0))
+        self.add_viaduct(-46.0, -18.1, -46.0, -14.0, y=0.0, width=5.6,
+                         deck_tex="flat_stone_bricks", side_tex="wall_stone_ashlar",
+                         parapet=True, piers=False, open_gaps=False, lamp_rgb=(0.35, 0.65, 1.0))
         # 7. West South Causeway: Temple 2 South (-46,+14) -> Tower 3 North (-46,+27)
         self.add_viaduct(-46.0, 14.0, -46.0, 27.0, y=0.0, width=5.6,
                          deck_tex="flat_moss_stone", side_tex="wall_mossy_stone",
                          parapet=True, piers=True, open_gaps=True, lamp_rgb=(0.85, 0.78, 0.36))
         # 8. East North Causeway: Tower 2 South (+46,-26.5) -> Temple 3 North (+46,-14.5)
-        self.add_viaduct(46.0, -26.5, 46.0, -14.5, y=0.0, width=5.6,
+        # (split by the Thunder Spire landing at z=-24.9..-18.1, see level_details.belvederes)
+        self.add_viaduct(46.0, -26.5, 46.0, -24.9, y=0.0, width=5.6,
                          deck_tex="flat_diamond_slate", side_tex="wall_stone_ashlar",
-                         parapet=True, piers=True, open_gaps=True, lamp_rgb=(1.0, 0.48, 0.16))
+                         parapet=True, piers=False, open_gaps=False, lamp_rgb=(1.0, 0.48, 0.16))
+        self.add_viaduct(46.0, -18.1, 46.0, -14.5, y=0.0, width=5.6,
+                         deck_tex="flat_diamond_slate", side_tex="wall_stone_ashlar",
+                         parapet=True, piers=False, open_gaps=False, lamp_rgb=(1.0, 0.48, 0.16))
         # 9. East South Causeway: Temple 3 South (+46,+14.5) -> Tower 4 North (+46,+26.8)
         self.add_viaduct(46.0, 14.5, 46.0, 26.8, y=0.0, width=5.6,
                          deck_tex="flat_obsidian_panel", side_tex="wall_cobble_dark",
@@ -1299,6 +1311,7 @@ def main():
     lb = LevelBuilder()
     lb.build_citadel()
     LD.tower_trim(lb)
+    LD.belvederes(lb)
     LD.place_props(lb)
     lb.bake_lighting_and_export(os.path.join(DATA_DIR, "level_01.json"))
     lb.render_blueprint(os.path.join(PREV_DIR, "04_level_blueprint.png"))

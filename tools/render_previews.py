@@ -86,8 +86,9 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
     tnow = float(light.get("t", 1.0)); wts = clock.weights(tnow); flash_v = clock.override_flash
     dyn = LT.DynamicLights()
     for d in light.get("dyn", []):
+        d = dict(d); age = d.pop("age", 0.08)
         dyn.flash(**d)
-        dyn.items[-1]["age"] = d.get("age", 0.08)
+        dyn.items[-1]["age"] = age
     lit = _G.get("lit")
     fov_y = math.radians(74.0)
     fy = (H * 0.5) / math.tan(fov_y * 0.5)
@@ -373,27 +374,60 @@ def _job(a):
     return fname
 
 
+def _fwd(yaw, pitch):
+    return np.array([math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch)], np.float32)
+
+
+BLUE, AMBER, GREEN = (0.35, 0.65, 1.0), (1.0, 0.62, 0.2), (0.3, 1.0, 0.45)
+
+
+def _shot(eye, yaw, pitch, col, impact_dist=None, age=0.07, radius=13.0, impact_age=None):
+    """Dynamic-light definition of one weapon shot: muzzle flash in front of the eye (+ optional impact flash)."""
+    e = np.array(eye, np.float32); f = _fwd(yaw, pitch)
+    d = [dict(pos=e + f * 1.3, color=col, radius=radius, intensity=2.5, duration=0.30, age=age)]
+    if impact_dist:
+        d.append(dict(pos=e + f * impact_dist - f * 0.7, color=col, radius=10.0, intensity=2.8, duration=0.55, age=impact_age if impact_age is not None else 0.12))
+    return d
+
+
 def main():
-    vistas = [
-        ("05_vista_citadel_courtyard.png", "Citadel Inner Yard: gargoyle braziers, barrels & serpent torches | Staff strike",
-         (0.0, 2.0, 12.2), 0.0, 0.08, ("staff", 6)),
-        ("06_vista_crimson_cathedral.png", "Temple I: Grand Cathedral of the Crimson Star | twisted columns & chandeliers | Wand",
-         (0.0, 3.6, -32.0), 0.0, 0.11, ("wand", 0)),
-        ("07_vista_molten_temple.png", "Temple III: Temple of the Molten Maw (Lava Crucible) | Crossbow",
-         (34.5, 2.2, 0.0), math.pi / 2.0, 0.06, ("crossbow", 0)),
-        ("08_vista_azure_sanctum.png", "Temple II: Sanctum of the Azure Tide (Open-Oculus Water Temple) | Staff",
-         (-34.8, 2.4, 3.5), -math.pi * 0.56, 0.06, ("staff", 0)),
-        ("09_vista_chasm_viaducts_towers.png", "Bastion Parapet -> Sky-Bridge, Gargoyle Spire & Bottomless Chasm | Wand fire",
-         (-39.0, 10.2, -31.5), 1.05, -0.09, ("wand", 5)),
-        ("10_vista_dungeon_and_crypt.png", "Temple V: Crypt-Temple of the Twin Knights | stalagmites & braziers | Crossbow release",
-         (12.2, -3.1, 46.0), math.pi / 2.0, 0.06, ("crossbow", 4)),
-        ("11_vista_cloister_yard.png", "Temple IV: Cloister of the Overgrown Vault (Mossy Inner Yard) | Staff",
-         (-22.0, 2.0, 36.2), math.pi, 0.05, ("staff", 1)),
-        ("12_vista_dungeon_corridor.png", "Vaulted Dungeon Corridors, censers & barrels (Y=-5m) | Wand",
-         (0.0, -3.1, 29.8), math.pi, 0.03, ("wand", 1)),
-        ("13_vista_obsidian_tower_and_viaduct.png", "Obsidian Obelisk Belfry: round buttress turrets, string courses & viaduct arches",
-         (24.0, 9.0, 14.0), 3 * math.pi / 4, 0.05, None),
-    ]
+    V = []
+    eye, yaw, pit = (0.0, 2.0, 12.2), 0.0, 0.08
+    V.append(("05_vista_citadel_courtyard.png", "Citadel Inner Yard: braziers, flickering flame light | Staff strike (dynamic flash)",
+              eye, yaw, pit, ("staff", 6), dict(t=2.6, flash=0.0, dyn=_shot(eye, yaw, pit, BLUE, 16.0, 0.06, 15.0), weapon_flash=0.9, flash_col=BLUE)))
+    eye, yaw, pit = (0.0, 3.6, -32.0), 0.0, 0.11
+    V.append(("06_vista_crimson_cathedral.png", "Temple I: Grand Cathedral of the Crimson Star | chandeliers & braziers | Wand",
+              eye, yaw, pit, ("wand", 0), dict(t=2.3, flash=0.0)))
+    eye, yaw, pit = (34.5, 2.2, 0.0), math.pi / 2.0, 0.06
+    V.append(("07_vista_molten_temple.png", "Temple III: Temple of the Molten Maw | pulsing lava glow | Crossbow",
+              eye, yaw, pit, ("crossbow", 0), dict(t=4.1, flash=0.0)))
+    eye, yaw, pit = (-34.8, 2.4, 3.5), -math.pi * 0.56, 0.06
+    V.append(("08_vista_azure_sanctum.png", "Temple II: Sanctum of the Azure Tide | ether pulse light | Staff",
+              eye, yaw, pit, ("staff", 0), dict(t=3.4, flash=0.0)))
+    eye, yaw, pit = (-39.0, 10.2, -31.5), 1.05, -0.09
+    V.append(("09_vista_chasm_viaducts_towers.png", "Bastion Parapet -> Sky-Bridge & Bottomless Chasm | LIGHTNING STRIKE | Wand fire",
+              eye, yaw, pit, ("wand", 5), dict(t=5.0, flash=0.95, dyn=_shot(eye, yaw, pit, AMBER, 28.0, 0.05), weapon_flash=0.8, flash_col=AMBER)))
+    eye, yaw, pit = (12.2, -3.1, 46.0), math.pi / 2.0, 0.06
+    V.append(("10_vista_dungeon_and_crypt.png", "Temple V: Crypt-Temple of the Twin Knights | faulty tubes & braziers | Crossbow release",
+              eye, yaw, pit, ("crossbow", 3), dict(t=6.3, flash=0.0, dyn=_shot(eye, yaw, pit, GREEN, 14.0, 0.05, 12.0), weapon_flash=0.9, flash_col=GREEN)))
+    eye, yaw, pit = (-22.0, 2.0, 36.2), math.pi, 0.05
+    V.append(("11_vista_cloister_yard.png", "Temple IV: Cloister of the Overgrown Vault | Staff",
+              eye, yaw, pit, ("staff", 1), dict(t=1.7, flash=0.0)))
+    eye, yaw, pit = (0.0, -3.1, 29.8), math.pi, 0.03
+    V.append(("12_vista_dungeon_corridor.png", "Vaulted Dungeon Corridors | torch flicker, dark shade levels | Wand",
+              eye, yaw, pit, ("wand", 1), dict(t=0.9, flash=0.0)))
+    V.append(("13_vista_obsidian_tower_and_viaduct.png", "Obsidian Obelisk Belfry: round buttress turrets & viaduct arches",
+              (24.0, 9.0, 14.0), 3 * math.pi / 4, 0.05, None, dict(t=3.0, flash=0.0)))
+    eye, yaw, pit = (43.0, 2.0, -21.5), -math.pi / 2, 0.16
+    V.append(("18_vista_thunder_spire_belvedere.png", "NEW | Thunder Spire Belvedere: lightning rod surges on every strike | Crossbow",
+              eye, yaw, pit, ("crossbow", 0), dict(t=7.2, flash=0.85)))
+    eye, yaw, pit = (-42.0, 2.0, -21.5), math.pi / 2, 0.10
+    V.append(("19_vista_reliquary_pavilion.png", "NEW | Reliquary Pavilion of the Drowned Saint: candle light, stained glass | Wand",
+              eye, yaw, pit, ("wand", 0), dict(t=2.0, flash=0.0)))
+    eye, yaw, pit = (24.5, 2.0, -21.5), math.pi / 2, 0.02
+    V.append(("20_vista_belvedere_chasm_view.png", "NEW | Thunder Spire: parapets over the abyss, storm light | Staff strike",
+              eye, yaw, pit, ("staff", 6), dict(t=9.4, flash=0.0, dyn=_shot(eye, yaw, pit, BLUE, 12.0, 0.08, 14.0), weapon_flash=0.8, flash_col=BLUE)))
+    vistas = V
     with Pool(4, initializer=_init) as pool:
         for name in pool.imap_unordered(_job, vistas):
             print("done", name, flush=True)

@@ -284,3 +284,94 @@ def place_props(lb, seed=7):
         t = min(1.15, 0.66 + 0.5 * s)
         p["tint"] = [round(t, 3), round(t, 3), round(t * 1.03, 3)]
     print(f"Placed {len(lb.props)} props: " + ", ".join(f"{k}={sum(1 for p in lb.props if p['type'] == k)}" for k in meta))
+
+
+# ------------------------------------------------------------------------------------------------ belvederes (v3)
+def _landing(lb, side, cz=-21.5):
+    """Causeway landing (z = cz -3.4 .. +3.4) that joins the N-S causeway at x = side*46 to a spur bridge."""
+    x0, x1 = (43.2, 48.8) if side > 0 else (-48.8, -43.2)
+    lb.add_box(x0, -1.4, cz - 3.4, x1, 0.0, cz + 3.4, tex="wall_stone_ashlar", top_tex="flat_diamond_slate", uv_scale=3.0)
+    lb.add_box(x0 + 1.0, -17.0, cz - 2.6, x1 - 1.0, -1.4, cz + 2.6, tex="wall_mossy_stone", uv_scale=4.0)          # pier
+    outer = (x1 - 0.5, x1) if side > 0 else (x0, x0 + 0.5)
+    inner = (x0, x0 + 0.5) if side > 0 else (x1 - 0.5, x1)
+    lb.add_box(outer[0], 0.0, cz - 3.4, outer[1], 1.1, cz + 3.4, tex="wall_stone_ashlar", uv_scale=3.0)             # outer parapet
+    for a, b in ((cz - 3.4, cz - 2.3), (cz + 2.3, cz + 3.4)):                                                      # inner parapet, open at the spur
+        lb.add_box(inner[0], 0.0, a, inner[1], 1.1, b, tex="wall_stone_ashlar", uv_scale=3.0)
+    bx = side * 47.7                                                    # braziers hug the outer parapet, lane stays free
+    lb.add_brazier_lamp(bx, 0.0, cz - 2.6, rgb=(1.0, 0.62, 0.26), radius=13.0, intensity=1.1)
+    lb.add_brazier_lamp(bx, 0.0, cz + 2.6, rgb=(1.0, 0.62, 0.26), radius=13.0, intensity=1.1)
+
+
+def _pavilion_shell(lb, cx, cz, side, side_tex, floor_tex, col_tex):
+    """Shared plan: 11x11 platform over the chasm, parapets (open towards the spur), 4 round columns, floor inlay."""
+    h = 5.5
+    lb.add_box(cx - h, -1.4, cz - h, cx + h, 0.0, cz + h, tex=side_tex, top_tex=floor_tex, uv_scale=3.0)
+    lb.add_box(cx - 3.4, -17.0, cz - 3.4, cx + 3.4, -1.4, cz + 3.4, tex="wall_mossy_stone", uv_scale=4.0)           # pier into the abyss
+    t = 0.5; ph = 1.15
+    for (a, b, c, d) in ((cx - h, cz - h, cx + h, cz - h + t), (cx - h, cz + h - t, cx + h, cz + h)):             # N / S parapets
+        lb.add_box(a, 0.0, b, c, ph, d, tex=side_tex, uv_scale=3.0)
+    if side > 0:                                                                                                    # entrance east
+        lb.add_box(cx - h, 0.0, cz - h, cx - h + t, ph, cz + h, tex=side_tex, uv_scale=3.0)
+        gate = [(cx + h - t, cz - h, cx + h, cz - 2.3), (cx + h - t, cz + 2.3, cx + h, cz + h)]
+    else:                                                                                                           # entrance west
+        lb.add_box(cx + h - t, 0.0, cz - h, cx + h, ph, cz + h, tex=side_tex, uv_scale=3.0)
+        gate = [(cx - h, cz - h, cx - h + t, cz - 2.3), (cx - h, cz + 2.3, cx - h + t, cz + h)]
+    for (x0, z0, x1, z1) in gate:
+        lb.add_box(x0, 0.0, z0, x1, ph, z1, tex=side_tex, uv_scale=3.0)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            round_column(lb, cx + sx * 4.5, 0.0, cz + sz * 4.5, 0.55, 7.0, tex=col_tex, cap_tex="flat_obsidian_panel")
+    for z in (cz - 4.5, cz + 4.5):                                                                                  # architrave
+        lb.add_box(cx - 5.0, 7.0, z - 0.45, cx + 5.0, 7.8, z + 0.45, tex=side_tex, uv_scale=3.0, collide=False)
+    for x in (cx - 4.5, cx + 4.5):
+        lb.add_box(x - 0.45, 7.0, cz - 5.0, x + 0.45, 7.8, cz + 5.0, tex=side_tex, uv_scale=3.0, collide=False)
+    lb.add_box(cx - 3.0, 0.0, cz - 3.0, cx + 3.0, 0.03, cz + 3.0, tex=side_tex, top_tex="flat_chaos_star", faces="U",
+               uv_scale=6.0, fit_faces={"U"}, collide=False)
+
+
+def belvederes(lb, cz=-21.5):
+    """Two new chasm pavilions: NE 'Thunder Spire Belvedere' (lightning rod, storm-driven light) and NW 'Reliquary
+    Pavilion of the Drowned Saint' (roofed sandstone shrine, candle light + stained glass), each reached by a spur bridge
+    from a landing on the east / west causeway."""
+    import math
+    # ---- NE: Thunder Spire Belvedere -------------------------------------------------------------------------
+    cx = 31.0
+    _landing(lb, +1, cz)
+    lb.add_viaduct(43.3, cz, 36.6, cz, y=0.0, width=4.6, deck_tex="flat_obsidian_panel", side_tex="wall_iron_rivets",
+                   parapet=True, piers=False, open_gaps=False, lamp_rgb=(0.45, 0.68, 1.0))
+    _pavilion_shell(lb, cx, cz, +1, "wall_iron_rivets", "flat_obsidian_panel", "wall_cobble_dark")
+    lb.add_box(cx - 1.5, 0.0, cz - 1.5, cx + 1.5, 0.6, cz + 1.5, tex="wall_iron_trident", top_tex="flat_trident_tile", uv_scale=3.0, fit_faces={"N", "S", "E", "W"})
+    lb.add_box(cx - 0.95, 0.6, cz - 0.95, cx + 0.95, 1.5, cz + 0.95, tex="wall_obsidian_skull", top_tex="flat_obsidian_panel", uv_scale=2.0, fit_faces={"N", "S", "E", "W"})
+    lb.add_oct_pillar(cx, 1.5, cz, 0.34, 11.0, tex="wall_iron_rivets", cap_tex="flat_obsidian_panel")
+    lb.add_box(cx - 0.3, 12.5, cz - 0.3, cx + 0.3, 13.3, cz + 0.3, tex="flat_cobalt_water", top_tex="flat_cobalt_water", uv_scale=1.0,
+               collide=False, bottom_ao=1.6, top_ao=1.8)
+    lb.add_light(cx, 11.0, cz, rgb=(0.55, 0.76, 1.0), radius=36.0, intensity=2.6, style="storm")        # surges with every lightning strike
+    lb.add_light(cx, 3.0, cz, rgb=(0.40, 0.62, 1.0), radius=14.0, intensity=1.2, style="pulse")
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            lb.add_light(cx + sx * 4.5, 3.4, cz + sz * 4.5, rgb=(0.35, 0.58, 1.0), radius=10.0, intensity=0.9, style="pulse")
+    lb.add_zone("Thunder Spire Belvedere", "Lightning-Rod Pavilion over the Chasm", "courtyard",
+                (cx - 6.0, -4.0, cz - 6.0, cx + 6.0, 16.0, cz + 6.0), view_pos=(cx + 4.6, 1.75, cz), view_yaw=-math.pi / 2, view_pitch=0.10)
+    lb.plan_boxes.append(("courtyard", cx - 5.5, cz - 5.5, cx + 5.5, cz + 5.5, (44, 78, 110), "Thunder Spire"))
+
+    # ---- NW: Reliquary Pavilion of the Drowned Saint -----------------------------------------------------------
+    cx = -31.0
+    _landing(lb, -1, cz)
+    lb.add_viaduct(-43.3, cz, -36.6, cz, y=0.0, width=4.6, deck_tex="flat_sandstone_diamond", side_tex="wall_sandstone_carved",
+                   parapet=True, piers=False, open_gaps=False, lamp_rgb=(1.0, 0.78, 0.42))
+    _pavilion_shell(lb, cx, cz, -1, "wall_sandstone_carved", "flat_sandstone_diamond", "wall_sandstone_carved")
+    lb.add_box(cx + 4.9, 0.0, cz - 5.0, cx + 5.5, 7.8, cz + 5.0, tex="wall_sandstone_carved", uv_scale=3.0)          # back wall
+    lb.add_box(cx + 4.8, 1.0, cz - 2.2, cx + 4.9, 6.6, cz + 2.2, tex="wall_stained_glass_arch", faces="W", fit_faces={"W"}, collide=False)
+    lb.add_box(cx - 1.3, 0.0, cz - 1.3, cx + 1.3, 4.4, cz + 1.3, tex="wall_sandstone_carved", top_tex="flat_green_marble",
+               west_tex="wall_guardian_statue", fit_faces={"W"}, uv_scale=3.0)                                       # reliquary shrine
+    lb.add_box(cx - 1.7, 0.0, cz - 1.7, cx + 1.7, 0.5, cz + 1.7, tex="wall_sandstone_carved", top_tex="flat_green_marble", uv_scale=3.0)
+    lb.add_box(cx - 5.6, 7.8, cz - 5.6, cx + 5.6, 8.5, cz + 5.6, tex="wall_sandstone_carved", bottom_tex="flat_wood_planks", uv_scale=3.0)
+    lb.add_pyramid_roof(cx, 8.5, cz, 7.9, 4.6, sides=4, tex="flat_diamond_slate", rot_offset=math.pi / 4)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            lb.add_light(cx + sx * 2.7, 1.7, cz + sz * 2.7, rgb=(1.0, 0.78, 0.42), radius=12.0, intensity=1.1, style="candle")
+    lb.add_light(cx, 5.4, cz, rgb=(0.40, 1.0, 0.72), radius=18.0, intensity=1.3, style="pulse")
+    lb.add_light(cx - 2.0, 5.5, cz, rgb=(1.0, 0.55, 0.30), radius=16.0, intensity=1.0, style="flame")
+    lb.add_zone("Reliquary Pavilion of the Drowned Saint", "Sandstone Shrine, Candles & Stained Glass over the Chasm", "courtyard",
+                (cx - 6.0, -4.0, cz - 6.0, cx + 6.0, 14.0, cz + 6.0), view_pos=(cx - 4.6, 1.75, cz), view_yaw=math.pi / 2, view_pitch=0.08)
+    lb.plan_boxes.append(("courtyard", cx - 5.5, cz - 5.5, cx + 5.5, cz + 5.5, (110, 92, 52), "Reliquary Pavilion"))
