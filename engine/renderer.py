@@ -51,6 +51,7 @@ FRAG_SRC = """
 uniform sampler2D uTex;
 uniform vec4 uDynPos[8];     // xyz, radius
 uniform vec4 uDynCol[8];     // rgb * strength
+uniform vec3 uEyePos;
 uniform float uAlphaCut;
 uniform vec3 uFogCol;
 uniform float uFogDens;
@@ -59,25 +60,34 @@ void main() {
     vec4 t = texture2D(uTex, vUV);
     if (t.a < uAlphaCut) discard;
     vec3 n = normalize(vN + vec3(0.0001));
+    vec3 vdir = normalize(uEyePos - vPos + vec3(0.0001));
     vec3 L = vLight;
+    vec3 spec = vec3(0.0);
     for (int i = 0; i < 8; i++) {
         vec3 d = uDynPos[i].xyz - vPos;
         float dist = sqrt(dot(d, d) + 0.25);
         float att = clamp(1.0 - dist / max(uDynPos[i].w, 0.01), 0.0, 1.0);
         att *= att;
-        float nd = clamp(dot(n, d / dist) * 0.8 + 0.2, 0.0, 1.0);
+        vec3 ldir = d / dist;
+        float nd = clamp(dot(n, ldir) * 0.8 + 0.2, 0.0, 1.0);
         L += uDynCol[i].rgb * (att * nd);
+        vec3 h = normalize(ldir + vdir);
+        float sp = pow(max(dot(n, h), 0.0), 22.0) * att * 0.26;
+        spec += uDynCol[i].rgb * sp;
     }
+    // Build-Engine (Duke 3D / Blood) distance visibility depth-cueing into moody gothic shadow
+    float depthShade = mix(1.0, 0.62, smoothstep(10.0, 66.0, vDist));
+    L *= mix(depthShade, 1.0, clamp(vEmis, 0.0, 1.0));
     L = clamp(L / (1.0 + L * 0.22) * 1.18, vec3(0.035), vec3(1.35));
-    L = max(L, vec3(vEmis * 0.88));
-    vec3 c = t.rgb * L;
+    L = max(L, vec3(vEmis * 0.90));
+    vec3 c = t.rgb * L + spec * (0.35 + 0.65 * dot(t.rgb, vec3(0.3, 0.59, 0.11)));
     float f = clamp(exp(-uFogDens * uFogDens * vDist * vDist), 0.0, 1.0);
     c = mix(uFogCol, c, f);
     gl_FragColor = vec4(c, t.a);
 }
 """
 
-FLAME_PROPS = ("torch", "brazier", "censer", "chandelier")
+FLAME_PROPS = ("torch", "brazier", "censer", "chandelier", "cage", "arcane")
 
 
 class WorldRenderer:
@@ -98,6 +108,7 @@ class WorldRenderer:
         self.alpha_batches: list[dict] = []
         self.sky_tex_id = 0; self.sky_vbo = 0; self.sky_vert_count = 0
         self.hud_tex_id = 0
+        self._hud_tex_size = (0, 0)
         self.elapsed = 0.0
         self.program = 0
         self.loc: dict[str, int] = {}
@@ -155,7 +166,7 @@ class WorldRenderer:
             glLinkProgram(prog)
             if not glGetProgramiv(prog, GL_LINK_STATUS):
                 raise RuntimeError(glGetProgramInfoLog(prog))
-            for nm in ("uWA", "uSkyW", "uScroll", "uTex", "uDynPos", "uDynCol", "uAlphaCut", "uFogCol", "uFogDens"):
+            for nm in ("uWA", "uSkyW", "uScroll", "uTex", "uDynPos", "uDynCol", "uEyePos", "uAlphaCut", "uFogCol", "uFogDens"):
                 self.loc[nm] = glGetUniformLocation(prog, nm)
             return prog
         except Exception as ex:      # driver without GLSL 1.20 -> fixed-function path
@@ -371,6 +382,7 @@ class WorldRenderer:
             glUniform1f(self.loc["uSkyW"], float(w[LT.CH_SKY]))
             glUniform1i(self.loc["uTex"], 0)
             glUniform3f(self.loc["uFogCol"], fr, fg, fb); glUniform1f(self.loc["uFogDens"], fog_density)
+            glUniform3f(self.loc["uEyePos"], float(eye[0]), float(eye[1]), float(eye[2]))
             dpos, dcol = self.dyn.gather(eye)
             glUniform4fv(self.loc["uDynPos"], LT.MAX_DYN, dpos); glUniform4fv(self.loc["uDynCol"], LT.MAX_DYN, dcol)
             glDisableClientState(GL_COLOR_ARRAY)
@@ -578,7 +590,11 @@ class WorldRenderer:
             raw = pygame.image.tostring(pg_surface, "RGBA", True)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, raw)
+            if self._hud_tex_size != (w, h):
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, raw)
+                self._hud_tex_size = (w, h)
+            else:
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, raw)
         glDisable(GL_DEPTH_TEST); glDisable(GL_FOG); glDisable(GL_CULL_FACE)
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); glOrtho(0, self.width, 0, self.height, -1, 1)

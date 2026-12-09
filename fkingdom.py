@@ -17,7 +17,7 @@ DATA_PATH = os.path.join(ROOT, "data", "level_01.json")
 TEX_DIR = os.path.join(ROOT, "assets", "textures")
 SPR_DIR = os.path.join(ROOT, "assets", "sprites")
 PREV_DIR = os.path.join(ROOT, "visual-preview")
-VERSION = "v0.00.00.00.3"
+VERSION = "v0.00.00.00.4"
 
 from engine.physics import PhysicsWorld
 
