@@ -68,7 +68,7 @@ def main():
 
     # 4. Chasm fall & respawn check
     p = world.create_player()
-    p.x, p.y, p.z = -28.0, 0.0, -18.0  # Open abyss over chasm
+    p.x, p.y, p.z = -24.0, 0.0, -6.0  # Open abyss over chasm
     for _ in range(200):
         world.step(p, 1.0 / 60.0)
         if p.dead:

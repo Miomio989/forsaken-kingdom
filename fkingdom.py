@@ -61,6 +61,11 @@ def run_headless_verify() -> int:
     for name in used:
         assert os.path.exists(os.path.join(SPR_DIR, "props", pmeta[name]["file"])), name
 
+    # 2b. Sector-light data, Duke-3D-style right-of-centre weapons, FPS-framed crossbow
+    lm = meta.get("lighting")
+    assert lm and os.path.exists(os.path.join(ROOT, "data", lm["file"])), "baked light channels missing"
+    assert all(m.get("screen_cx", 0.5) > 0.55 for m in wmeta.values()), "weapons must sit right of centre"
+
     # 3. Doom II momentum model: terminal speeds & friction stop (open courtyard, facing +X)
     world = PhysicsWorld(level)
     p = world.create_player()
@@ -92,7 +97,7 @@ def run_headless_verify() -> int:
     assert solid, "level should contain solid props"
 
     # 6. Bottomless chasm fall triggers death & respawn
-    p.x, p.y, p.z = 26.0, 0.0, -18.0
+    p.x, p.y, p.z = 24.0, 0.0, -6.0
     p.on_ground = False
     fell_dead = False
     for _ in range(220):
@@ -109,6 +114,7 @@ def run_headless_verify() -> int:
     print(f"  Triangles : {meta['triangle_count']} across {meta['texture_count']} textures (all present)")
     print(f"  Colliders : {meta['collider_count']} | Landmarks: {len(level['zones'])} | Props: {len(level['props'])} ({len(used)} types)")
     print(f"  Weapons   : {', '.join(wmeta)} sprite sheets present | Doom II walk {v_walk:.1f} m/s, run {v_run:.1f} m/s")
+    print(f"  Lighting  : {meta.get('light_count', len(level['lights']))} lamps x 6 animated channels | weapons right-of-centre (screen_cx={wmeta['crossbow']['screen_cx']})")
     print("  Physics   : Doom momentum, viaduct walk, Cathedral stair ascent, Chasm lethal fall & Respawn PASSED.")
     return 0
 

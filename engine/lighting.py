@@ -109,7 +109,7 @@ def assign_styles(lights: list[dict]) -> None:
             continue
         r, g, b = l["color"]; x, y, z = l["pos"]
         h = (int(abs(x) * 7.3 + abs(z) * 3.1 + abs(y) * 5.7) + i) % 10
-        if y < -3.0 and h < 4:
+        if y < -0.9 and h < 4:
             st = "fault"                                          # dying dungeon tubes
         elif b > r + 0.25:
             st = "pulse"                                          # ether / water glow

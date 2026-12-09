@@ -562,7 +562,7 @@ class WorldRenderer:
         quad()
         if flash > 0.01:                           # fullbright muzzle flash: additive pass tinted with the bolt colour
             glBlendFunc(GL_SRC_ALPHA, GL_ONE)
-            glColor4f(flash_col[0] * flash * 0.55, flash_col[1] * flash * 0.55, flash_col[2] * flash * 0.55, 1.0)
+            glColor4f(flash_col[0] * flash * 0.30, flash_col[1] * flash * 0.30, flash_col[2] * flash * 0.30, 1.0)
             quad()
         glColor4f(1, 1, 1, 1); glDisable(GL_BLEND)
         glPopMatrix(); glMatrixMode(GL_PROJECTION); glPopMatrix(); glMatrixMode(GL_MODELVIEW)

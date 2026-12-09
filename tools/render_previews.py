@@ -341,7 +341,7 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
         fa = np.asarray(frm, np.float32) / 255.0; fa[..., :3] *= np.clip(shade * colb, 0, 1)[None, None, :]
         fl = float(light.get("weapon_flash", 0.0))
         if fl > 0:
-            fa[..., :3] = np.clip(fa[..., :3] + fa[..., 3:4] * np.asarray(light.get("flash_col", (1, 1, 1)), np.float32) * fl * 0.55, 0, 1)
+            fa[..., :3] = np.clip(fa[..., :3] + fa[..., 3:4] * np.asarray(light.get("flash_col", (1, 1, 1)), np.float32) * fl * 0.30, 0, 1)
         frm = Image.fromarray(np.clip(fa * 255 + 0.5, 0, 255).astype(np.uint8), "RGBA")
         im = im.convert("RGBA"); im.alpha_composite(frm, (int(wmeta.get("screen_cx", 0.5) * W - frm.width / 2), 0)); im = im.convert("RGB")
     draw = ImageDraw.Draw(im, "RGBA")
