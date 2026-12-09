@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Forsaken Kingdom (v0.00.00.00.2) - Main Executable Entry Point.
+Forsaken Kingdom (v0.00.00.00.3) - Main Executable Entry Point.
 Moonlight Blades Shine Entertainment (MBSE).
 
 First-person 3D exploration prototype of Level 01: "Citadel of the Forsaken Chasm".
@@ -17,7 +17,7 @@ DATA_PATH = os.path.join(ROOT, "data", "level_01.json")
 TEX_DIR = os.path.join(ROOT, "assets", "textures")
 SPR_DIR = os.path.join(ROOT, "assets", "sprites")
 PREV_DIR = os.path.join(ROOT, "visual-preview")
-VERSION = "v0.00.00.00.2"
+VERSION = "v0.00.00.00.3"
 
 from engine.physics import PhysicsWorld
 
@@ -113,6 +113,36 @@ def run_headless_verify() -> int:
     return 0
 
 
+FLASH_COLOR = {"staff": (0.35, 0.65, 1.0), "wand": (1.0, 0.62, 0.2), "crossbow": (0.3, 1.0, 0.45)}
+
+
+def fire_light(renderer, player, weapon: str, colliders, LT):
+    """Spawn the dynamic lights of one shot: a muzzle flash that follows the player and a ray-cast impact flash."""
+    col = FLASH_COLOR[weapon]
+    eye = np_eye(player)
+    fwd = np_fwd(player)
+    big = {"staff": (14.0, 2.6), "wand": (13.0, 2.4), "crossbow": (12.0, 2.2)}[weapon]
+    renderer.dyn.flash(eye + fwd * 1.3, col, radius=big[0], intensity=big[1], duration=0.30, follow=1.3)
+    dist, nrm = LT.raycast(eye, fwd, colliders, 46.0)
+    if dist is not None and weapon != "staff":
+        speed = {"wand": 38.0, "crossbow": 62.0}[weapon]
+        renderer.dyn.flash(eye + fwd * dist + nrm * 0.7, col, radius=10.0 if weapon == "wand" else 9.0, intensity=2.6,
+                           duration=0.55, delay=dist / speed, flicker=0.35)
+    elif weapon == "staff":
+        renderer.dyn.flash(eye + fwd * 2.4, col, radius=11.0, intensity=3.0, duration=0.45, delay=0.10)
+
+
+def np_eye(player):
+    import numpy as np
+    return np.array([player.x, player.y + player.eye_offset, player.z], np.float32)
+
+
+def np_fwd(player):
+    import numpy as np
+    cp = math.cos(player.pitch)
+    return np.array([math.sin(player.yaw) * cp, math.sin(player.pitch), -math.cos(player.yaw) * cp], np.float32)
+
+
 def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
     import pygame
     from pygame.locals import DOUBLEBUF, OPENGL, RESIZABLE, FULLSCREEN
@@ -133,11 +163,13 @@ def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
     flags = DOUBLEBUF | OPENGL | (FULLSCREEN if fullscreen else RESIZABLE)
     pygame.display.set_mode((width, height), flags)
 
-    renderer = WorldRenderer(level, TEX_DIR, width, height, sprite_dir=SPR_DIR)
+    renderer = WorldRenderer(level, TEX_DIR, width, height, sprite_dir=SPR_DIR, data_dir=os.path.join(ROOT, "data"))
     renderer.init_gl()
     hud = ExplorationHUD(width, height, level)
     weapons = WeaponView(os.path.join(SPR_DIR, "weapons"))
-    hud.weapons = weapons
+    hud.weapons = None                    # weapons are drawn by the renderer (GL quads, sector-light shaded)
+    last_fire = 0; fire_age = 99.0; hud_acc = 1.0
+    from engine import lighting as LT
     ctrl = DoomInput()
 
     mouse_locked = True
@@ -220,9 +252,22 @@ def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
         world.step(player, dt, move_fwd=fwd, move_right=side, sprint=run)
         weapons.update(dt, fire and mouse_locked and not player.dead)
 
+        # weapon fire -> dynamic lights (muzzle flash on the walls around the player + delayed bolt impact flash)
+        fire_age += dt
+        if weapons.fire_count != last_fire:
+            last_fire = weapons.fire_count; fire_age = 0.0
+            fire_light(renderer, player, weapons.current, level["colliders"], LT)
+
         renderer.render_world(player, dt)
-        hud_surf = hud.render(player, clock.get_fps(), mouse_locked, dt)
-        renderer.render_hud_surface(hud_surf)
+        placement = weapons.placement(width, height, player.bob_units) if not player.dead else None
+        flash = max(0.0, 1.0 - fire_age / 0.26) * (0.8 + 0.2 * math.sin(fire_age * 90.0))
+        renderer.draw_weapon(placement, dim=max(0.25, 1.0 - player.chasm_fade * 0.9), flash=flash, flash_col=FLASH_COLOR[weapons.current])
+        hud_acc += dt
+        upload = hud_acc >= 0.05 or player.chasm_fade > 0.02 or hud.toast_timer > 0.0   # HUD texture refreshed at 20 Hz
+        if upload:
+            hud_surf = hud.render(player, clock.get_fps(), mouse_locked, hud_acc)
+            hud_acc = 0.0
+        renderer.render_hud_surface(hud_surf, upload=upload)
         pygame.display.flip()
 
     pygame.quit()

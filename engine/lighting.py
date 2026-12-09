@@ -180,7 +180,7 @@ _SKY_W = np.array([0.36, 0.16, 0.16, 0.16, 0.16], np.float32)
 SUN_DIR = np.array([-0.42, 0.80, -0.42], np.float32); SUN_DIR /= np.linalg.norm(SUN_DIR)
 SKY_TINT = np.array([0.62, 0.70, 0.95], np.float32)       # cool storm zenith
 SUN_TINT = np.array([0.70, 0.76, 0.98], np.float32)       # pale moon/storm key
-AMBIENT = np.array([0.095, 0.100, 0.135], np.float32)     # indoor shade-floor, cool
+AMBIENT = np.array([0.125, 0.130, 0.175], np.float32)     # indoor shade-floor, cool
 EMISSIVE_TEX = {"flat_lava_magma": (0.80, 0.52, 0.30), "flat_cobalt_water": (0.50, 0.66, 0.90),
                 "wall_stained_glass_arch": (0.88, 0.88, 0.90), "wall_stained_glass_eye": (0.88, 0.88, 0.90)}
 

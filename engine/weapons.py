@@ -97,6 +97,24 @@ class WeaponView:
                         if self.pending:
                             self.state = "lower"
 
+    def placement(self, W: int, H: int, bob_units: float):
+        """Screen rectangle of the current frame for the GL weapon pass -> (name, frame, x, y, w, h) or None.
+        Duke 3D style: the sprite is NOT centred (Doom II) - the frame centre sits at `screen_cx` (~60 %) of the width."""
+        if not self.available:
+            return None
+        m = self.meta[self.current]
+        fi = m["anims"][self.anim]["frames"][self.idx]
+        sh = H; sw = int(sh * m["frame_w"] / m["frame_h"]); unit = H / 200.0
+        ox = oy = 0.0
+        if self.state == "ready":          # Doom weapon sway (x = bob*cos a, y = bob*sin 2a), only while ready
+            ang = (128 * self.tics) & 8191
+            ox = bob_units * math.cos(2 * math.pi * ang / 8192.0) * unit * 0.55
+            oy = bob_units * math.sin(2 * math.pi * (ang & 4095) / 8192.0) * unit * 0.55
+        drop = (self.sy - WEAPON_TOP) / (WEAPON_BOTTOM - WEAPON_TOP) * sh * 0.95
+        x = int(m.get("screen_cx", 0.5) * W - sw / 2) + int(ox)
+        y = H - sh + int(drop + oy)
+        return (self.current, fi, x, y, sw, sh)
+
     def _frame_surface(self, W: int, H: int, size: tuple[int, int]) -> pygame.Surface:
         m = self.meta[self.current]
         fi = m["anims"][self.anim]["frames"][self.idx]
@@ -127,7 +145,7 @@ class WeaponView:
             ox = bob_units * math.cos(2 * math.pi * ang / 8192.0) * unit * 0.55
             oy = bob_units * math.sin(2 * math.pi * (ang & 4095) / 8192.0) * unit * 0.55
         drop = (self.sy - WEAPON_TOP) / (WEAPON_BOTTOM - WEAPON_TOP) * sh * 0.95
-        x = (W - sw) // 2 + int(ox)
+        x = int(m.get("screen_cx", 0.5) * W - sw / 2) + int(ox)
         y = H - sh + int(drop + oy)
         if dim < 0.999:
             spr = spr.copy(); v = int(255 * max(0.0, dim)); spr.fill((v, v, v, 255), special_flags=pygame.BLEND_RGBA_MULT)

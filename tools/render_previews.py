@@ -11,6 +11,9 @@ from multiprocessing import Pool
 from scipy import ndimage as ndi
 import numpy as np
 from PIL import Image, ImageDraw
+import sys
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from engine import lighting as LT
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DATA_PATH = os.path.join(ROOT, "data", "level_01.json")
@@ -75,8 +78,17 @@ def clip_tri_near(v0, v1, v2, z_near=0.18):
 
 def render_vista(level: dict, textures: dict, sky: np.ndarray,
                  eye: tuple[float, float, float], yaw: float, pitch: float,
-                 out_path: str, title: str, W: int = 1366, H: int = 768, props=None, sprites=None, weapon=None):
+                 out_path: str, title: str, W: int = 1366, H: int = 768, props=None, sprites=None, weapon=None, light=None):
+    """light = dict(t=game time, flash=lightning 0..1, dyn=[flash defs]) -> engine/lighting.py channels, as the GL shader."""
     t0 = time.time()
+    light = light or {}
+    clock = LT.LightClock(); clock.override_flash = float(light.get("flash", 0.0))
+    tnow = float(light.get("t", 1.0)); wts = clock.weights(tnow); flash_v = clock.override_flash
+    dyn = LT.DynamicLights()
+    for d in light.get("dyn", []):
+        dyn.flash(**d)
+        dyn.items[-1]["age"] = d.get("age", 0.08)
+    lit = _G.get("lit")
     fov_y = math.radians(74.0)
     fy = (H * 0.5) / math.tan(fov_y * 0.5)
     fx = fy
@@ -117,6 +129,9 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
     chasm_void = np.array([0.035, 0.045, 0.072], dtype=np.float32)
     fb = fb * (1.0 - abyss_t[..., None]) + chasm_void[None, None, :] * abyss_t[..., None]
 
+    if flash_v > 0.02:                      # lightning: additive sky flash + whitened mist (as renderer.py)
+        fb = np.clip(fb + np.array([0.80, 0.88, 1.0], np.float32)[None, None, :] * fb * flash_v * 0.85 + 0.05 * flash_v, 0, 1)
+        fog_col = fog_col * (1 + 1.5 * flash_v)
     zbuf = np.full((H, W), 1e9, dtype=np.float32)
     fog_density = 0.0112
 
@@ -132,6 +147,13 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
         verts = np.asarray(b["vertices"], dtype=np.float32).reshape(-1, 3)
         uvs = np.asarray(b["uvs"], dtype=np.float32).reshape(-1, 2)
         cols = np.asarray(b["colors"], dtype=np.float32).reshape(-1, 3)
+        if lit is not None and (tex_name + "|lc") in lit:
+            lcb = lit[tex_name + "|lc"]
+            L = LT.mix_vertices(LT.unpack_u8(lcb), wts)
+            if dyn.items:
+                L = L + dyn.total_at(verts, lit[tex_name + "|nrm"].astype(np.float32) / 127.0)
+            cols = LT.tonemap(L)
+            cols = np.maximum(cols, lcb[:, 0, 3:4].astype(np.float32) / 255.0 * 0.88)
 
         # Transform all vertices in this batch to camera space (x_cam, y_cam, z_fwd)
         rel = verts - eye_v[None, :]
@@ -293,7 +315,13 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
             smp = np.stack([ndi.map_coordinates(arr[..., c], [syp, sxp], order=1, mode="nearest") for c in range(4)], -1)
             a = smp[:, 3]
             tint = np.array(pr.get("tint", [1, 1, 1]), np.float32)
-            col = smp[:, :3] * tint[None, :]
+            if "_ch" not in pr:
+                pr["_ch"] = _G["field"].channels_at(np.array([pr["x"], pr["y"] + 0.5 * h_m, pr["z"]], np.float32))
+            lcol = LT.mix_vertices(pr["_ch"][:, None, :], wts)[0]
+            if dyn.items:
+                lcol = lcol + dyn.total_at(np.array([[pr["x"], pr["y"] + 0.5 * h_m, pr["z"]]], np.float32))[0]
+            lcol = np.maximum(LT.tonemap(lcol), 0.80 if any(k in pr["type"] for k in ("torch", "brazier", "censer", "chandelier")) else 0.16)
+            col = smp[:, :3] * tint[None, :] * lcol[None, :]
             ff = math.exp(-((fog_density * zc0) ** 2))
             col = col * ff + fog_col[None, :] * (1 - ff)
             gy, gx = np.nonzero(ok)
@@ -307,10 +335,17 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
         wn, wi = weapon; wmeta = sprites[2][wn]; fw, fh = wmeta["frame_w"], wmeta["frame_h"]
         rr, cc = divmod(wi, wmeta["cols"])
         frm = sprites[3][wn].crop((cc * fw, rr * fh, (cc + 1) * fw, (rr + 1) * fh)).resize((int(H * fw / fh), H), Image.LANCZOS)
-        im = im.convert("RGBA"); im.alpha_composite(frm, ((W - frm.width) // 2, 0)); im = im.convert("RGB")
+        wl = _G["field"].sample(eye_v + np.array([0, -0.75, 0], np.float32), tnow); lum = float(np.clip(wl.mean(), 0, 1.2))
+        shade = float(np.clip(0.42 + 0.78 * lum, 0.42, 1.0)); colb = np.clip(wl / max(lum, 1e-3) * 0.5 + 0.5, 0.75, 1.15)
+        fa = np.asarray(frm, np.float32) / 255.0; fa[..., :3] *= np.clip(shade * colb, 0, 1)[None, None, :]
+        fl = float(light.get("weapon_flash", 0.0))
+        if fl > 0:
+            fa[..., :3] = np.clip(fa[..., :3] + fa[..., 3:4] * np.asarray(light.get("flash_col", (1, 1, 1)), np.float32) * fl * 0.55, 0, 1)
+        frm = Image.fromarray(np.clip(fa * 255 + 0.5, 0, 255).astype(np.uint8), "RGBA")
+        im = im.convert("RGBA"); im.alpha_composite(frm, (int(wmeta.get("screen_cx", 0.5) * W - frm.width / 2), 0)); im = im.convert("RGB")
     draw = ImageDraw.Draw(im, "RGBA")
     draw.rectangle([18, 16, 560, 56], fill=(12, 14, 22, 185), outline=(188, 144, 62, 220), width=2)
-    draw.text((32, 28), f"FORSAKEN KINGDOM (v0.00.00.00.2) | {title}", fill=(244, 214, 142, 255))
+    draw.text((32, 28), f"FORSAKEN KINGDOM (v0.00.00.00.3) | {title}", fill=(244, 214, 142, 255))
     im.save(out_path, "PNG", optimize=True)
     print(f"Rendered {os.path.basename(out_path)} ({W}x{H}) in {time.time() - t0:.2f}s")
 
@@ -322,13 +357,19 @@ def _init():
     with open(DATA_PATH, "r", encoding="utf-8") as f:
         lv = json.load(f)
     tx, sky = load_textures(lv["batches"], lv["meta"]["skybox"])
-    _G.update(level=lv, tex=tx, sky=sky, spr=load_sprites())
+    lit = None
+    lm = lv["meta"].get("lighting")
+    if lm and os.path.exists(os.path.join(ROOT, "data", lm["file"])):
+        z = np.load(os.path.join(ROOT, "data", lm["file"])); lit = {k: z[k] for k in z.files}
+    _G.update(level=lv, tex=tx, sky=sky, spr=load_sprites(), lit=lit,
+              field=LT.LightField(lv["lights"], lv["colliders"]))
 
 
 def _job(a):
-    fname, title, eye, yaw, pitch, weapon = a
+    fname, title, eye, yaw, pitch, weapon = a[:6]
+    light = a[6] if len(a) > 6 else None
     render_vista(_G["level"], _G["tex"], _G["sky"], eye, yaw, pitch, os.path.join(PREV_DIR, fname), title,
-                 props=_G["level"].get("props"), sprites=_G["spr"], weapon=weapon)
+                 props=_G["level"].get("props"), sprites=_G["spr"], weapon=weapon, light=light)
     return fname
 
 
