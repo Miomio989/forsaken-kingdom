@@ -137,8 +137,16 @@ def is_free(lb, x, z, r, floor, h=1.7):
     return True
 
 
-SOLID_H = {"brazier_gargoyle": 1.45, "torch_serpent": 1.3, "barrel_banded": 1.0, "column_twisted": 3.4, "stalagmite_cluster": 1.4}
-FLAME_DY = {"brazier_gargoyle": 1.75, "torch_serpent": 2.25, "torch_wall": 0.62, "chandelier_iron": -1.30, "censer_hanging": -0.85}
+SOLID_H = {
+    "brazier_gargoyle": 1.45, "torch_serpent": 1.3, "barrel_banded": 1.0,
+    "column_twisted": 3.4, "stalagmite_cluster": 1.4,
+    "gargoyle_statue": 2.25, "arcane_pedestal": 1.95,
+}
+FLAME_DY = {
+    "brazier_gargoyle": 1.75, "torch_serpent": 2.25, "torch_wall": 0.62,
+    "chandelier_iron": -1.30, "censer_hanging": -0.85,
+    "iron_cage_skull": -1.45, "arcane_pedestal": 1.65,
+}
 
 
 def place_props(lb, seed=7):
@@ -225,43 +233,59 @@ def place_props(lb, seed=7):
     for (x, z) in ((-13.2, 12.4), (-12.3, 13.2), (-13.4, 13.7), (13.0, 12.6), (12.1, 13.4)): floor_prop("barrel_banded", x, z, yard)
     for (x, z) in ((-11, 5.8), (11, 5.8), (-11, -5.8), (11, -5.8)): floor_prop("column_twisted", x, z, yard)   # keep the E/W viaduct gates (|z|<3.5) clear
     for (x, z) in ((-3.5, -13), (3.5, -13), (-3.5, 13.5), (3.5, 13.5)): floor_prop("torch_serpent", x, z, yard)
+    for (x, z) in ((-9.8, -10.4), (9.8, -10.4)): floor_prop("gargoyle_statue", x, z, yard)
     # --- Grand Cathedral
     cath = [1.6]
     for zz in (-37, -46, -55):
         for sx in (-6.5, 6.5): floor_prop("column_twisted", sx, zz, cath)
-    for zz in (-39, -48, -57): ceil_prop("chandelier_iron", 0.0, zz, cath)
+    for zz in (-40, -49, -58):
+        add("chandelier_iron", 0.0, 16.5, zz)
     for (x, z) in ((-12, -34), (12, -34), (-12, -62), (12, -62)): floor_prop("brazier_gargoyle", x, z, cath)
-    for (x, z) in ((-3.2, -43), (3.2, -43), (-3.2, -52), (3.2, -52)): ceil_prop("censer_hanging", x, z, cath)
+    for (x, z) in ((-11.2, -43), (11.2, -43), (-11.2, -55), (11.2, -55)): floor_prop("gargoyle_statue", x, z, cath)
+    for (x, z) in ((-3.5, -43), (3.5, -43), (-3.5, -52), (3.5, -52)): add("censer_hanging", x, 15.2, z)
     for (x, z) in ((-14.5, -40), (14.5, -40), (-14.5, -52), (14.5, -52)): floor_prop("torch_serpent", x, z, cath)
     if zone("Cathedral"): wall_torches(zone("Cathedral"), cath, 6)
     # --- Azure Tide / Molten Maw temples
     az = [0.0, 1.0]
     for (x, z) in ((-40, -7), (-40, 7), (-53, -7), (-53, 7)): floor_prop("brazier_gargoyle", x, z, az)
     for (x, z) in ((-46, -11), (-46, 11)): floor_prop("torch_serpent", x, z, az)
+    for (x, z) in ((-51.5, -3.5), (-51.5, 3.5)): floor_prop("arcane_pedestal", x, z, az)
     for (x, z) in ((-44, 0), (-49, 0)): ceil_prop("censer_hanging", x, z, az)
     if zone("Azure"): wall_torches(zone("Azure"), az, 3)
     mm = [-1.0, 0.0, 1.0]
     for (x, z) in ((36, -8), (36, 8), (57, -8), (57, 8)): floor_prop("brazier_gargoyle", x, z, mm)
     for (x, z) in ((40, -5), (40, 5), (52, -5), (52, 5)): floor_prop("column_twisted", x, z, mm)
     for (x, z) in ((46, -12), (46, 12)): floor_prop("torch_serpent", x, z, mm)
+    for (x, z) in ((56.5, -4.5), (56.5, 4.5)): floor_prop("gargoyle_statue", x, z, mm)
     if zone("Molten"): wall_torches(zone("Molten"), mm, 3)
     # --- Cloister of the Overgrown Vault
     cl = [0.0, 1.0]
     for (x, z) in ((-12.5, 40), (-11.6, 41), (-33, 53), (-32, 54.2)): floor_prop("barrel_banded", x, z, cl)
     for (x, z) in ((-30, 38), (-14, 38), (-30, 54), (-14, 54)): floor_prop("torch_serpent", x, z, cl)
     for (x, z) in ((-22, 46), (-27, 44), (-17, 44)): floor_prop("column_twisted", x, z, cl)
+    for (x, z) in ((-28.0, 51.5), (-16.0, 51.5)): floor_prop("gargoyle_statue", x, z, cl)
     if zone("Cloister"): wall_torches(zone("Cloister"), cl, 3)
-    # --- Dungeon corridors & Crypt-Temple (y = -5)
+    # --- Dungeon corridors, Abyssal Catacomb Balcony & Crypt-Temple (y = -5)
     dg = [-5.0]
-    for (x, z) in ((-3.2, 21), (-2.5, 22.2), (8.5, 30), (-3.4, 44), (8.4, 45)): floor_prop("barrel_banded", x, z, dg)
-    for (x, z) in ((2.0, 24), (2.0, 34), (2.0, 44)): ceil_prop("censer_hanging", x, z, dg)
-    if zone("Dungeon"): wall_torches(zone("Dungeon"), dg, 5, 8.0)
+    for (x, z) in ((-2.6, 31.5), (-2.6, 39.5), (8.5, 30), (-2.6, 45.5), (8.4, 45)): floor_prop("barrel_banded", x, z, dg)
+    for (x, z) in ((0.0, 33.5), (0.0, 42.5)): ceil_prop("iron_cage_skull", x, z, dg)
+    for (x, z) in ((2.0, 24), (2.0, 38)): ceil_prop("censer_hanging", x, z, dg)
+    if zone("Dungeon"): wall_torches(zone("Dungeon"), dg, 5, 7.5)
+    # Abyssal Catacomb Balcony props (y = -5.0, z = 51..64)
+    for (x, z) in ((-3.6, 53.5), (3.6, 53.5)): floor_prop("gargoyle_statue", x, z, dg)
+    for (x, z) in ((-3.6, 60.5), (3.6, 60.5)): floor_prop("brazier_gargoyle", x, z, dg)
+    for (x, z) in ((-2.2, 56.5), (2.2, 56.5)): add("iron_cage_skull", x, 0.7, z)
+    # Crypt-Temple of the Twin Knights
     for (x, z) in ((12, 37.5), (32, 37.5), (12, 55), (32, 55), (22, 56), (33, 46), (11.4, 46)): floor_prop("stalagmite_cluster", x, z, dg)
     for (x, z) in ((16, 41), (28, 41), (16, 51), (28, 51), (22, 46)): ceil_prop("stalactite_cluster", x, z, dg)
     for (x, z) in ((18, 42), (26, 42), (18, 50), (26, 50)): floor_prop("column_twisted", x, z, dg)
     for (x, z) in ((22, 38.5), (22, 54)): floor_prop("brazier_gargoyle", x, z, dg)
+    for (x, z) in ((17.5, 46.0), (26.5, 46.0)): ceil_prop("iron_cage_skull", x, z, dg)
     if zone("Crypt"): wall_torches(zone("Crypt"), dg, 4)
-    # --- Four towers: corner serpent torches on every storey + braziers & wall torches
+    # --- Belvederes (Thunder Spire & Reliquary Pavilion)
+    for (x, z) in ((28.0, -24.5), (28.0, -18.5)): floor_prop("arcane_pedestal", x, z, [0.0])
+    for (x, z) in ((-28.2, -24.2), (-28.2, -18.8)): floor_prop("torch_serpent", x, z, [0.0])
+    # --- Four towers: corner serpent torches on every storey + braziers, arcane pedestals & wall torches
     for key in ("Bastion", "Spire", "Watchtower", "Obsidian"):
         tb = zone(key)
         if not tb: continue
@@ -270,7 +294,10 @@ def place_props(lb, seed=7):
         for (x, z) in ((x0 + 2.2, z0 + 2.2), (x1 - 2.2, z0 + 2.2), (x0 + 2.2, z1 - 2.2), (x1 - 2.2, z1 - 2.2)):
             for ref in refs:
                 floor_prop("torch_serpent", x, z, [ref])
-        floor_prop("brazier_gargoyle", (x0 + x1) / 2, (z0 + z1) / 2, [0.5])
+        if key in ("Obsidian", "Bastion"):
+            floor_prop("arcane_pedestal", (x0 + x1) / 2, (z0 + z1) / 2, [0.5])
+        else:
+            floor_prop("brazier_gargoyle", (x0 + x1) / 2, (z0 + z1) / 2, [0.5])
         wall_torches(tb, refs, 4, 8.0)
     # per-prop tint from nearby baked lights (flame props stay fullbright)
     for p in lb.props:
@@ -375,3 +402,212 @@ def belvederes(lb, cz=-21.5):
     lb.add_zone("Reliquary Pavilion of the Drowned Saint", "Sandstone Shrine, Candles & Stained Glass over the Chasm", "courtyard",
                 (cx - 6.0, -4.0, cz - 6.0, cx + 6.0, 14.0, cz + 6.0), view_pos=(cx - 4.6, 1.75, cz), view_yaw=math.pi / 2, view_pitch=0.08)
     lb.plan_boxes.append(("courtyard", cx - 5.5, cz - 5.5, cx + 5.5, cz + 5.5, (110, 92, 52), "Reliquary Pavilion"))
+
+
+# ------------------------------------------------------------------------------------------------ v0.00.00.00.4 architectural upgrades
+def cathedral_vault(lb, cy: float = 1.6):
+    """Soaring multi-segment Gothic Ribbed Vaulted Nave Ceiling replacing the flat slab in Grand Cathedral."""
+    z0, z1 = -64.5, -29.5
+    # Pointed Gothic barrel vault profile spanning x = -16.6 .. +16.6, rising from y = cy+12.2 to cy+16.6
+    K = 10
+    pts = []
+    for i in range(K + 1):
+        t = i / K
+        ang = math.pi * (1.0 - t)
+        px = 16.6 * math.cos(ang)
+        # Pointed Gothic arch lift (higher lancet peak at centre!)
+        py = cy + 12.2 + 4.4 * (math.sin(ang) ** 0.78)
+        pts.append((px, py))
+
+    # Vault web shells (subdivided longitudinally for crisp chandelier/candle light gradients!)
+    nz = 7
+    zs = [z0 + (z1 - z0) * j / nz for j in range(nz + 1)]
+    for j in range(nz):
+        za, zb = zs[j], zs[j + 1]
+        for i in range(K):
+            xa, ya = pts[i]
+            xb, yb = pts[i + 1]
+            # Inward-facing underside of vault (CCW viewed from below)
+            lb.add_quad("flat_obsidian_panel",
+                        (xa, ya, za), (xb, yb, za), (xb, yb, zb), (xa, ya, zb),
+                        (i * 0.5, j * 0.8), ((i + 1) * 0.5, j * 0.8),
+                        ((i + 1) * 0.5, (j + 1) * 0.8), (i * 0.5, (j + 1) * 0.8),
+                        ao=(0.82, 0.86, 0.86, 0.82))
+
+    # Sculpted stone transverse Gothic vault ribs at every nave bay!
+    for rz in (-33.0, -41.0, -49.0, -56.5, -63.0):
+        hw = 0.55
+        drop = 0.62
+        for i in range(K):
+            xa, ya = pts[i]; xb, yb = pts[i + 1]
+            # Inner soffit + two moulded rib sides
+            lb.add_quad("wall_stone_ashlar",
+                        (xa, ya - drop, rz - hw), (xb, yb - drop, rz - hw),
+                        (xb, yb - drop, rz + hw), (xa, ya - drop, rz + hw),
+                        (i * 0.4, 0.0), ((i + 1) * 0.4, 0.0), ((i + 1) * 0.4, 0.4), (i * 0.4, 0.4),
+                        ao=(0.88, 0.92, 0.92, 0.88))
+            for sgn in (-1, 1):
+                z_f = rz + sgn * hw
+                lb.add_quad("wall_stone_ashlar",
+                            (xa, ya - drop, z_f), (xb, yb - drop, z_f), (xb, yb, z_f), (xa, ya, z_f),
+                            (i * 0.4, 0.0), ((i + 1) * 0.4, 0.0), ((i + 1) * 0.4, 0.35), (i * 0.4, 0.35),
+                            double_sided=True, ao=(0.85, 0.90, 0.82, 0.80))
+
+    # Gable tympanum end-caps sealing the pointed vault at North (-64.5) and South (-29.5)
+    for z_end, flip in ((z0, False), (z1, True)):
+        for i in range(K):
+            xa, ya = pts[i]; xb, yb = pts[i + 1]
+            if not flip:
+                lb.add_quad("wall_stone_ashlar", (xa, cy + 12.2, z_end), (xb, cy + 12.2, z_end), (xb, yb, z_end), (xa, ya, z_end),
+                            (xa / 4.0, 0.0), (xb / 4.0, 0.0), (xb / 4.0, (yb - cy - 12.2) / 4.0), (xa / 4.0, (ya - cy - 12.2) / 4.0))
+            else:
+                lb.add_quad("wall_stone_ashlar", (xb, cy + 12.2, z_end), (xa, cy + 12.2, z_end), (xa, ya, z_end), (xb, yb, z_end),
+                            (xb / 4.0, 0.0), (xa / 4.0, 0.0), (xa / 4.0, (ya - cy - 12.2) / 4.0), (xb / 4.0, (yb - cy - 12.2) / 4.0))
+
+
+def dungeon_barrel_vault(lb, dy_fl: float = -5.0):
+    """Curved stone barrel-vault arches overhead inside the subterranean dungeon corridor (z = 28..48.5)."""
+    K = 8
+    hw = 3.45
+    y_spring = dy_fl + 3.95
+    ry = 1.65
+    pts = [(hw * math.cos(math.pi * (1.0 - i / K)), y_spring + ry * math.sin(math.pi * (1.0 - i / K))) for i in range(K + 1)]
+    for rz in (30.5, 35.0, 39.5, 44.0, 48.0):
+        rt = 0.42
+        for i in range(K):
+            xa, ya = pts[i]; xb, yb = pts[i + 1]
+            lb.add_quad("wall_stone_ashlar",
+                        (xa, ya - 0.32, rz - rt), (xb, yb - 0.32, rz - rt),
+                        (xb, yb - 0.32, rz + rt), (xa, ya - 0.32, rz + rt),
+                        (i * 0.35, 0.0), ((i + 1) * 0.35, 0.0), ((i + 1) * 0.35, 0.35), (i * 0.35, 0.35),
+                        double_sided=True, ao=(0.76, 0.84, 0.84, 0.76))
+
+
+def viaduct_arches(lb, axis: str, c_other: float, a0: float, a1: float, y: float, half_w: float,
+                   n_piers: int, tex: str = "wall_stone_ashlar"):
+    """True curved stone masonry underside arches spanning between chasm viaduct piers."""
+    if n_piers < 2:
+        return
+    span = (a1 - a0) / n_piers
+    if span < 5.0:
+        return
+    K = 8
+    r_arch = min(span * 0.42, 4.4)
+    y_top = y - 1.35
+    y_spring = y_top - r_arch * 0.72
+    hw = half_w * 0.86
+    for seg in range(n_piers):
+        mid = a0 + (seg + 0.5) * span
+        for i in range(K):
+            t0 = math.pi * i / K; t1 = math.pi * (i + 1) / K
+            p0 = mid - r_arch * math.cos(t0); py0 = y_spring + r_arch * 0.72 * math.sin(t0)
+            p1 = mid - r_arch * math.cos(t1); py1 = y_spring + r_arch * 0.72 * math.sin(t1)
+            if axis == "z":
+                # Bridge runs along Z, width along X
+                lb.add_quad(tex, (c_other - hw, py0, p0), (c_other + hw, py0, p0),
+                            (c_other + hw, py1, p1), (c_other - hw, py1, p1),
+                            (0.0, i / K), (1.2, i / K), (1.2, (i + 1) / K), (0.0, (i + 1) / K), double_sided=True)
+                for sx in (-hw, hw):
+                    lb.add_quad(tex, (c_other + sx, py0, p0), (c_other + sx, py1, p1),
+                                (c_other + sx, y_top, p1), (c_other + sx, y_top, p0),
+                                (i / K, 0.0), ((i + 1) / K, 0.0), ((i + 1) / K, 0.8), (i / K, 0.8), double_sided=True)
+            else:
+                # Bridge runs along X, width along Z
+                lb.add_quad(tex, (p0, py0, c_other - hw), (p0, py0, c_other + hw),
+                            (p1, py1, c_other + hw), (p1, py1, c_other - hw),
+                            (0.0, i / K), (1.2, i / K), (1.2, (i + 1) / K), (0.0, (i + 1) / K), double_sided=True)
+                for sz in (-hw, hw):
+                    lb.add_quad(tex, (p0, py0, c_other + sz), (p1, py1, c_other + sz),
+                                (p1, y_top, c_other + sz), (p0, y_top, c_other + sz),
+                                (i / K, 0.0), ((i + 1) / K, 0.0), ((i + 1) / K, 0.8), (i / K, 0.8), double_sided=True)
+
+
+def catacomb_balcony(lb, dy_fl: float = -5.0):
+    """
+    NEW 15th Landmark: Abyssal Catacomb Balcony (x = -5.6..+5.6, z = 49.5..64.5, y = -5.0).
+    A vaulted subterranean cliffside Gothic gallery opening South out of the Vaulted Dungeon Corridors,
+    framed by towering open Gothic storm arches, spiked iron portcullis valances, and an unobstructed view
+    over the bottomless storm chasm and distant abyssal monoliths!
+    """
+    z0, z1 = 49.5, 64.5
+    # Deep foundational rock pier plunging into the bottomless chasm
+    lb.add_box(-5.6, -34.0, z0, 5.6, dy_fl - 1.4, z1, tex="wall_cobble_dark", uv_scale=4.5, collide=False)
+    # Main gallery floor (y = -5.0) + inlaid crimson Chaos-Star ceremonial dais
+    lb.add_box(-5.6, dy_fl - 1.4, z0, 5.6, dy_fl, z1, tex="wall_cobble_dark", top_tex="flat_diamond_slate",
+               uv_scale=3.4, plan_color=(98, 58, 128))
+    lb.add_box(-2.8, dy_fl, z0 + 4.8, 2.8, dy_fl + 0.06, z0 + 10.4, tex="wall_stone_ashlar", top_tex="flat_chaos_star",
+               faces="U", fit_faces={"U"}, collide=False)
+    # Side flanking walls with gothic overlook openings & hooded guardian shrine alcoves
+    for sx in (-1, 1):
+        wx0 = -5.6 if sx < 0 else 4.6
+        wx1 = -4.6 if sx < 0 else 5.6
+        lb.add_box(wx0, dy_fl, z0, wx1, dy_fl + 6.2, z0 + 4.2, tex="wall_cobble_dark", uv_scale=3.6)
+        # Hooded Guardian Statue shrine panel mounted on inner flanking wall!
+        face_in = "E" if sx < 0 else "W"
+        px_in = -4.55 if sx < 0 else 4.55
+        lb.add_box(px_in - 0.06, dy_fl + 0.3, z0 + 0.6, px_in + 0.06, dy_fl + 5.2, z0 + 3.6,
+                   tex="wall_guardian_statue", fit_faces={face_in}, faces=face_in, collide=False)
+        # Low crenelated chasm balcony parapet along open sides & South cliff edge!
+        lb.add_box(wx0, dy_fl, z0 + 4.2, wx1, dy_fl + 1.15, z1, tex="wall_stone_ashlar", top_tex="flat_obsidian_panel", uv_scale=3.0)
+        # Sculpted round colonnade columns carrying the open Gothic chasm canopy
+        for cz in (z0 + 4.5, z0 + 9.5, z1 - 0.8):
+            round_column(lb, sx * 5.0, dy_fl, cz, 0.56, 6.2, tex="wall_stone_ashlar", cap_tex="flat_obsidian_panel")
+        # Side upper iron portcullis valance framing the storm abyss!
+        lb.add_box(wx0 + 0.42, dy_fl + 4.4, z0 + 5.0, wx0 + 0.56, dy_fl + 6.1, z1 - 1.2,
+                   tex="wall_iron_portcullis", fit_faces={"E", "W"}, faces="EW", collide=False)
+
+    # South dramatic chasm overlook parapet (open panoramic view straight into the tempest void!)
+    lb.add_box(-5.6, dy_fl, z1 - 0.9, 5.6, dy_fl + 1.12, z1, tex="wall_stone_ashlar", top_tex="flat_obsidian_panel", uv_scale=3.0)
+    # South grand pointed Gothic portal arch framing the storm horizon
+    lb.add_arch_frame(0.0, dy_fl, z1 - 0.5, 10.6, 6.4, 1.0, axis="z", tex="wall_stone_ashlar", pillar_w=0.9, collide=False)
+    lb.add_box(-4.2, dy_fl + 4.3, z1 - 0.55, 4.2, dy_fl + 6.0, z1 - 0.42,
+               tex="wall_iron_portcullis", fit_faces={"N", "S"}, faces="NS", collide=False)
+
+    # Roof canopy + Gothic peaked spire over the outer balcony (leaves sides & south open to storm lightning!)
+    lb.add_box(-5.8, dy_fl + 6.0, z0, 5.8, dy_fl + 7.2, z1 + 0.2, tex="wall_stone_ashlar",
+               top_tex="flat_diamond_slate", bottom_tex="flat_obsidian_panel", uv_scale=3.6, collide=False)
+    lb.add_pyramid_roof(0.0, dy_fl + 7.2, (z0 + z1) * 0.5 + 1.5, 6.8, 5.4, sides=4, tex="flat_diamond_slate", rot_offset=math.pi / 4)
+
+    # Rich Build-Engine layered lighting: warm flickering braziers + storm-linked abyssal sky spill + dying fault sconce!
+    lb.add_light(0.0, dy_fl + 4.5, z0 + 11.5, rgb=(0.50, 0.72, 1.0), radius=24.0, intensity=1.8, style="storm")
+    lb.add_light(-3.2, dy_fl + 3.2, z0 + 3.0, rgb=(1.0, 0.58, 0.22), radius=14.0, intensity=1.15, style="fault")
+    lb.add_light(3.2, dy_fl + 3.2, z0 + 3.0, rgb=(1.0, 0.62, 0.24), radius=14.0, intensity=1.20, style="flame")
+    lb.add_light(0.0, dy_fl + 2.8, z0 + 7.6, rgb=(1.0, 0.42, 0.16), radius=16.0, intensity=1.10, style="pulse")
+
+    lb.add_zone(
+        "Abyssal Catacomb Balcony", "Subterranean Cliffside Gothic Overlook & Storm Portal", "dungeon",
+        (-5.8, dy_fl - 1.0, z0, 5.8, dy_fl + 8.0, z1 + 1.0),
+        view_pos=(0.0, dy_fl + 1.75, z0 + 2.0), view_yaw=math.pi, view_pitch=0.04
+    )
+    lb.plan_boxes.append(("dungeon", -5.6, z0, 5.6, z1, (108, 62, 138), "Abyssal Balcony"))
+
+
+def chasm_monoliths(lb):
+    """Distant abyssal rock spires & ruined gothic watch-monoliths rising from the storm chasm around the citadel."""
+    specs = [
+        # (x, z, base_y, top_y, radius, tex, crown_rgb)
+        (-78.0, -68.0, -45.0, 14.0, 5.2, "wall_stone_ashlar", (0.35, 0.62, 1.0)),
+        ( 78.0, -68.0, -45.0, 18.0, 5.6, "wall_cobble_dark",  (1.0, 0.44, 0.16)),
+        (-86.0,   4.0, -45.0, 11.0, 4.8, "wall_mossy_stone",  None),
+        ( 86.0,   6.0, -45.0, 15.0, 5.0, "wall_cobble_dark",  (1.0, 0.36, 0.12)),
+        (-76.0,  72.0, -45.0, 13.0, 5.2, "wall_mossy_stone",  None),
+        ( 76.0,  72.0, -45.0, 19.0, 5.5, "flat_obsidian_panel", (0.32, 0.58, 1.0)),
+        (  0.0,  86.0, -45.0, 16.0, 5.4, "flat_obsidian_panel", (0.45, 0.68, 1.0)),
+        (  0.0, -92.0, -45.0, 22.0, 6.2, "wall_stone_ashlar",   (1.0, 0.65, 0.28)),
+    ]
+    for (mx, mz, y0, y1, r, tex, glow) in specs:
+        # Tapered 6-sided jagged chasm monolith (ultra lightweight ~36 tris each, non-colliding!)
+        sides = 6
+        pts_b = [(mx + r * 1.35 * math.cos(math.tau * i / sides), mz + r * 1.35 * math.sin(math.tau * i / sides)) for i in range(sides)]
+        pts_t = [(mx + r * 0.72 * math.cos(math.tau * i / sides + 0.18), mz + r * 0.72 * math.sin(math.tau * i / sides + 0.18)) for i in range(sides)]
+        for i in range(sides):
+            xa, za = pts_b[i]; xb, zb = pts_b[(i + 1) % sides]
+            xc, zc = pts_t[i]; xd, zd = pts_t[(i + 1) % sides]
+            lb.add_quad(tex, (xb, y0, zb), (xa, y0, za), (xc, y1, zc), (xd, y1, zd),
+                        (0.0, 4.0), (1.5, 4.0), (1.5, 0.0), (0.0, 0.0), ao=(0.35, 0.35, 0.92, 0.92))
+        lb.add_pyramid_roof(mx, y1, mz, r * 0.78, r * 2.2, sides=6, tex="flat_diamond_slate", rot_offset=0.18)
+        if glow is not None:
+            # Tiny glowing distant beacon slit atop the monolith
+            lb.add_box(mx - 0.8, y1 - 3.5, mz - 0.8, mx + 0.8, y1 - 1.2, mz + 0.8,
+                       tex="flat_cobalt_water" if glow[2] > glow[0] else "flat_lava_magma",
+                       collide=False, bottom_ao=1.5, top_ao=1.6)

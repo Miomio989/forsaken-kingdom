@@ -24,16 +24,15 @@ Outputs:
   - visual-preview/04_level_blueprint.png (architectural plan & elevation overview)
 """
 from __future__ import annotations
-import json, math, os
+import json, math, os, sys
 from collections import defaultdict
 import numpy as np
 from PIL import Image, ImageDraw
-try:
-    from engine import level_details as LD
-except ImportError:      # executed as a script from inside engine/
-    import level_details as LD
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+from engine import level_details as LD
 DATA_DIR = os.path.join(ROOT, "data")
 PREV_DIR = os.path.join(ROOT, "visual-preview")
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -82,8 +81,8 @@ class LevelBuilder:
         })
 
     def add_quad(self, tex: str, p0, p1, p2, p3, uv0, uv1, uv2, uv3,
-                 normal=None, ao=(1.0, 1.0, 1.0, 1.0), double_sided: bool = False):
-        """Add a CCW quad split into 2 triangles."""
+                 normal=None, ao=(1.0, 1.0, 1.0, 1.0), double_sided: bool = False, max_seg: float = 4.6):
+        """Add a CCW quad with adaptive tessellation on large walkable/lit surfaces for crisp sector lighting."""
         if normal is None:
             ux, uy, uz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
             vx, vy, vz = p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]
@@ -92,21 +91,53 @@ class LevelBuilder:
             nz = ux * vy - uy * vx
             l = math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-8
             normal = (nx / l, ny / l, nz / l)
+
+        # Subdivide large lit surfaces (skip deep abyss cliff skirts below y=-7 and distant monoliths |x|>64)
+        max_y = max(p0[1], p1[1], p2[1], p3[1])
+        min_y = min(p0[1], p1[1], p2[1], p3[1])
+        far = max(abs(p0[0]), abs(p1[0]), abs(p2[0]), abs(p3[0]), abs(p0[2]), abs(p1[2]), abs(p2[2]), abs(p3[2])) > 66.0
+        nu = nv = 1
+        if max_seg > 0 and max_y > -6.8 and min_y > -9.0 and not far:
+            lu = max(math.dist(p0, p1), math.dist(p3, p2))
+            lv = max(math.dist(p0, p3), math.dist(p1, p2))
+            nu = min(8, max(1, int(math.ceil(lu / max_seg))))
+            nv = min(8, max(1, int(math.ceil(lv / max_seg))))
+
         b = self.tris[tex]
-        b.append((p0, normal, uv0, ao[0]))
-        b.append((p1, normal, uv1, ao[1]))
-        b.append((p2, normal, uv2, ao[2]))
-        b.append((p0, normal, uv0, ao[0]))
-        b.append((p2, normal, uv2, ao[2]))
-        b.append((p3, normal, uv3, ao[3]))
-        if double_sided:
-            rn = (-normal[0], -normal[1], -normal[2])
-            b.append((p0, rn, uv0, ao[0]))
-            b.append((p2, rn, uv2, ao[2]))
-            b.append((p1, rn, uv1, ao[1]))
-            b.append((p0, rn, uv0, ao[0]))
-            b.append((p3, rn, uv3, ao[3]))
-            b.append((p2, rn, uv2, ao[2]))
+        if nu == 1 and nv == 1:
+            b.append((p0, normal, uv0, ao[0])); b.append((p1, normal, uv1, ao[1])); b.append((p2, normal, uv2, ao[2]))
+            b.append((p0, normal, uv0, ao[0])); b.append((p2, normal, uv2, ao[2])); b.append((p3, normal, uv3, ao[3]))
+            if double_sided:
+                rn = (-normal[0], -normal[1], -normal[2])
+                b.append((p0, rn, uv0, ao[0])); b.append((p2, rn, uv2, ao[2])); b.append((p1, rn, uv1, ao[1]))
+                b.append((p0, rn, uv0, ao[0])); b.append((p3, rn, uv3, ao[3])); b.append((p2, rn, uv2, ao[2]))
+            return
+
+        def bilerp3(u, v):
+            w00, w10, w11, w01 = (1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v
+            return (p0[0] * w00 + p1[0] * w10 + p2[0] * w11 + p3[0] * w01,
+                    p0[1] * w00 + p1[1] * w10 + p2[1] * w11 + p3[1] * w01,
+                    p0[2] * w00 + p1[2] * w10 + p2[2] * w11 + p3[2] * w01)
+        def bilerp2(u, v):
+            w00, w10, w11, w01 = (1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v
+            return (uv0[0] * w00 + uv1[0] * w10 + uv2[0] * w11 + uv3[0] * w01,
+                    uv0[1] * w00 + uv1[1] * w10 + uv2[1] * w11 + uv3[1] * w01)
+        def bilerp1(u, v):
+            return ao[0] * (1 - u) * (1 - v) + ao[1] * u * (1 - v) + ao[2] * u * v + ao[3] * (1 - u) * v
+
+        rn = (-normal[0], -normal[1], -normal[2]) if double_sided else None
+        for iv in range(nv):
+            va, vb = iv / nv, (iv + 1) / nv
+            for iu in range(nu):
+                ua, ub = iu / nu, (iu + 1) / nu
+                q0, q1, q2, q3 = bilerp3(ua, va), bilerp3(ub, va), bilerp3(ub, vb), bilerp3(ua, vb)
+                t0, t1, t2, t3 = bilerp2(ua, va), bilerp2(ub, va), bilerp2(ub, vb), bilerp2(ua, vb)
+                a0, a1, a2, a3 = bilerp1(ua, va), bilerp1(ub, va), bilerp1(ub, vb), bilerp1(ua, vb)
+                b.append((q0, normal, t0, a0)); b.append((q1, normal, t1, a1)); b.append((q2, normal, t2, a2))
+                b.append((q0, normal, t0, a0)); b.append((q2, normal, t2, a2)); b.append((q3, normal, t3, a3))
+                if double_sided:
+                    b.append((q0, rn, t0, a0)); b.append((q2, rn, t2, a2)); b.append((q1, rn, t1, a1))
+                    b.append((q0, rn, t0, a0)); b.append((q3, rn, t3, a3)); b.append((q2, rn, t2, a2))
 
     def add_tri(self, tex: str, p0, p1, p2, uv0, uv1, uv2, normal=None, ao=(1.0, 1.0, 1.0)):
         if normal is None:
@@ -349,7 +380,7 @@ class LevelBuilder:
                 self.add_box(x0 - hw, y - 1.4, za, x0 + hw, y, zb,
                              tex=side_tex, top_tex=deck_tex, uv_scale=3.5,
                              plan_color=(110, 114, 128))
-                # Deep viaduct piers plunging into the bottomless chasm!
+                # Deep viaduct piers plunging into the bottomless chasm + true curved stone underside arches!
                 if piers:
                     n_piers = max(2, int(length // 12))
                     for i in range(1, n_piers):
@@ -357,10 +388,7 @@ class LevelBuilder:
                         self.add_box(x0 - hw * 0.88, y - 34.0, pz - 1.35,
                                      x0 + hw * 0.88, y - 1.4, pz + 1.35,
                                      tex=side_tex, uv_scale=4.5, collide=False)
-                        # Corbel arch haunches flanking pier
-                        self.add_box(x0 - hw * 0.85, y - 4.2, pz - 2.6,
-                                     x0 + hw * 0.85, y - 1.4, pz + 2.6,
-                                     tex=side_tex, uv_scale=4.0, collide=False)
+                    LD.viaduct_arches(self, "z", x0, za, zb, y, hw, n_piers, tex=side_tex)
                 # Crenelated stone parapets with intentional dramatic chasm overlook gaps
                 if parapet:
                     seg_n = max(2, int(length // 6.0))
@@ -396,9 +424,7 @@ class LevelBuilder:
                         self.add_box(px - 1.35, y - 34.0, z0 - hw * 0.88,
                                      px + 1.35, y - 1.4, z0 + hw * 0.88,
                                      tex=side_tex, uv_scale=4.5, collide=False)
-                        self.add_box(px - 2.6, y - 4.2, z0 - hw * 0.85,
-                                     px + 2.6, y - 1.4, z0 + hw * 0.85,
-                                     tex=side_tex, uv_scale=4.0, collide=False)
+                    LD.viaduct_arches(self, "x", z0, xa, xb, y, hw, n_piers, tex=side_tex)
                 if parapet:
                     seg_n = max(2, int(length // 6.0))
                     seg_len = (xb - xa) / seg_n
@@ -575,18 +601,16 @@ class LevelBuilder:
                 face = "E" if sx < 0 else "W"
                 self.add_box(bx - 0.1, cy + 3.8, nz - 1.15, bx + 0.1, cy + 8.4, nz + 1.15,
                              tex=btex, fit_faces={face}, faces=face, collide=False)
-            # Vaulted transverse stone rib spanning the grand nave ceiling!
-            self.add_box(-16.5, cy + 11.4, nz - 0.65, 16.5, cy + 13.0, nz + 0.65,
-                         tex="wall_stone_ashlar", bottom_tex="flat_obsidian_panel", uv_scale=3.5, collide=False)
-            self.add_light(0.0, cy + 8.8, nz, rgb=(1.0, 0.72, 0.36), radius=19.0, intensity=1.15)
+            self.add_light(0.0, cy + 9.5, nz, rgb=(1.0, 0.72, 0.36), radius=21.0, intensity=1.25)
 
-        # Cathedral Vaulted Coffered Roof + Dramatic Twin Gothic Belfry Spires on Roof!
-        self.add_box(-18.2, cy + 13.0, -66.2, 18.2, cy + 14.4, -27.8,
+        # Soaring Gothic Pointed Ribbed Vaulted Nave Ceiling (replaces flat ceiling!) + Outer Weather Cap & Twin Belfry Spires
+        LD.cathedral_vault(self, cy)
+        self.add_box(-18.2, cy + 16.8, -66.2, 18.2, cy + 17.8, -27.8,
                      tex="wall_stone_ashlar", top_tex="flat_diamond_slate", bottom_tex="flat_obsidian_panel", uv_scale=4.0)
         for sx in (-1, 1):
-            self.add_box(sx * 14.0 - 2.6, cy + 14.4, -33.0, sx * 14.0 + 2.6, cy + 21.0, -28.0,
+            self.add_box(sx * 14.0 - 2.6, cy + 17.8, -33.0, sx * 14.0 + 2.6, cy + 23.5, -28.0,
                          tex="wall_stone_ashlar", uv_scale=4.0, collide=False)
-            self.add_pyramid_roof(sx * 14.0, cy + 21.0, -30.5, 3.8, 9.0, sides=4, tex="flat_diamond_slate", rot_offset=math.pi / 4)
+            self.add_pyramid_roof(sx * 14.0, cy + 23.5, -30.5, 3.8, 9.0, sides=4, tex="flat_diamond_slate", rot_offset=math.pi / 4)
 
         self.add_zone(
             "Grand Cathedral of the Crimson Star", "Temple I - Colonnaded Grand Hall & Stained Glass Apse", "temple",
@@ -779,14 +803,17 @@ class LevelBuilder:
         self.add_box(t4x - 9.2, -1.6, t4z - 9.2, t4x + 9.2, 0.0, t4z + 9.2,
                      tex="flat_obsidian_panel", top_tex="flat_cobalt_runestone", uv_scale=3.8,
                      plan_color=(42, 62, 138))
-        # Tapered dark obsidian monolith corner piers with cobalt banners & glowing eye stained glass
+        # Tapered dark obsidian monolith corner piers crowned with sleek Gothic stepped spires (fixes boxy blue cubes!)
         for sx in (-1, 1):
             for sz in (-1, 1):
                 px, pz = t4x + sx * 7.2, t4z + sz * 7.2
                 self.add_box(px - 2.1, 0.0, pz - 2.1, px + 2.1, 16.5, pz + 2.1,
                              tex="flat_obsidian_panel", uv_scale=4.0)
-                self.add_box(px - 1.5, 16.5, pz - 1.5, px + 1.5, 21.5, pz + 1.5,
-                             tex="flat_cobalt_runestone", uv_scale=3.5, collide=False)
+                self.add_box(px - 1.65, 16.5, pz - 1.65, px + 1.65, 18.6, pz + 1.65,
+                             tex="wall_iron_rivets", top_tex="flat_obsidian_panel", uv_scale=3.0, collide=False)
+                self.add_box(px - 1.25, 18.6, pz - 1.25, px + 1.25, 20.6, pz + 1.25,
+                             tex="flat_cobalt_runestone", top_tex="flat_obsidian_panel", uv_scale=3.2, collide=False)
+                self.add_pyramid_roof(px, 20.6, pz, 1.95, 5.4, sides=4, tex="flat_obsidian_panel", rot_offset=math.pi / 4)
         # Recessed arcane stained-glass eye walls on East & South faces
         self.add_box(t4x + 8.0, 0.0, t4z - 5.2, t4x + 9.2, 10.5, t4z + 5.2, tex="wall_stained_glass_eye",
                      fit_faces={"W", "E"}, uv_scale=4.0, bottom_ao=1.4, top_ao=1.5)
@@ -987,15 +1014,16 @@ class LevelBuilder:
         # East & West corridor walls (with East passage opening at z=43..49 to Temple 5, West opening at z=43..49 to Temple 4 stairs!)
         self.add_box(-4.6, dy_fl, 28.0, -3.4, 0.8, 43.0, tex="wall_cobble_dark", uv_scale=3.8)
         self.add_box(3.4, dy_fl, 28.0, 4.6, 0.8, 43.0, tex="wall_cobble_dark", uv_scale=3.8)
-        # South end cap wall of corridor with glowing hooded guardian alcove
-        self.add_box(-4.6, dy_fl, 48.5, 4.6, 0.8, 49.8, tex="wall_stone_ashlar", uv_scale=4.0)
-        self.add_box(-2.2, dy_fl + 0.3, 48.35, 2.2, dy_fl + 5.2, 48.48, tex="wall_guardian_statue",
-                     fit_faces={"N"}, faces="N", collide=False)
-        # Dungeon vaulted ceiling + stone transverse vault ribs + warm flickering amber sconces!
+        # South arched portal opening into the new Abyssal Catacomb Balcony (x = -2.4..+2.4 open!)
+        self.add_box(-4.6, dy_fl, 48.5, -2.4, 0.8, 49.8, tex="wall_stone_ashlar", uv_scale=4.0)
+        self.add_box(2.4, dy_fl, 48.5, 4.6, 0.8, 49.8, tex="wall_stone_ashlar", uv_scale=4.0)
+        self.add_box(-2.4, dy_fl + 4.4, 48.5, 2.4, 0.8, 49.8, tex="wall_stone_ashlar", uv_scale=4.0)
+        self.add_arch_frame(0.0, dy_fl, 49.15, 5.4, 5.2, 1.3, axis="z", tex="wall_stone_ashlar", pillar_w=0.6, collide=False)
+        # Dungeon vaulted ceiling + true curved stone barrel-vault ribs + flickering/faulty dungeon sconces!
         self.add_box(-4.6, 0.6, 28.0, 4.6, 2.0, 49.8, tex="wall_stone_ashlar", top_tex="flat_diamond_slate",
                      bottom_tex="flat_obsidian_panel", uv_scale=4.0)
+        LD.dungeon_barrel_vault(self, dy_fl)
         for rz in (31.0, 36.0, 41.0, 46.0):
-            self.add_box(-3.4, -0.3, rz - 0.45, 3.4, 0.65, rz + 0.45, tex="wall_stone_ashlar", collide=False)
             self.add_light(0.0, dy_fl + 3.8, rz, rgb=(1.0, 0.62, 0.24), radius=14.0, intensity=1.15)
         # Dramatic transparent iron portcullis archway accents raised overhead at dungeon entrance
         self.add_box(-3.3, dy_fl + 3.4, 28.5, 3.3, dy_fl + 5.5, 28.65, tex="wall_iron_portcullis",
@@ -1209,7 +1237,7 @@ class LevelBuilder:
         payload = {
             "meta": {
                 "title": "Forsaken Kingdom - Level 01: Citadel of the Forsaken Chasm",
-                "version": "v0.00.00.00.3",
+                "version": "v0.00.00.00.4",
                 "spawn": {"pos": [0.0, 1.75, 10.5], "yaw": 0.0, "pitch": 0.04},
                 "chasm_kill_y": -20.0,
                 "chasm_fog_start_y": -6.0,
@@ -1239,10 +1267,10 @@ class LevelBuilder:
         im = Image.new("RGB", (W, H), (13, 15, 24))
         draw = ImageDraw.Draw(im)
 
-        # World [-68..+68] x [-74..+64] mapped cleanly onto canvas
+        # World [-68..+68] x [-74..+72] mapped cleanly onto canvas
         def to_px(wx, wz):
             sx = int((wx + 68.0) / 136.0 * (W - 120) + 60)
-            sy = int((wz + 74.0) / 140.0 * (H - 160) + 95)
+            sy = int((wz + 74.0) / 148.0 * (H - 160) + 95)
             return sx, sy
 
         # Subtle chasm contour grid
@@ -1312,6 +1340,8 @@ def main():
     lb.build_citadel()
     LD.tower_trim(lb)
     LD.belvederes(lb)
+    LD.catacomb_balcony(lb)
+    LD.chasm_monoliths(lb)
     LD.place_props(lb)
     lb.bake_lighting_and_export(os.path.join(DATA_DIR, "level_01.json"))
     lb.render_blueprint(os.path.join(PREV_DIR, "04_level_blueprint.png"))
