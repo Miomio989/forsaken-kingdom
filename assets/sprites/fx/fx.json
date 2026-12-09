@@ -43,8 +43,9 @@
   "file": "fx_bolt_flight.png",
   "size": 192,
   "cols": 4,
-  "frames": 3,
+  "frames": 4,
   "tics": [
+   2,
    2,
    2,
    2

@@ -14,10 +14,10 @@
      3
     ],
     "tics": [
-     8,
-     8,
-     8,
-     8
+     7,
+     7,
+     7,
+     7
     ]
    },
    "attack": {
@@ -27,27 +27,80 @@
      6,
      7,
      8,
-     9
+     9,
+     10,
+     11
     ],
     "tics": [
+     3,
+     3,
      4,
-     4,
-     6,
-     4,
-     4,
-     4
+     3,
+     3,
+     3,
+     3,
+     3
     ]
    }
   },
-  "triangles": 20076,
+  "triangles": 31916,
   "anchor": [
    480,
    576
   ],
-  "screen_cx": 0.6
+  "screen_cx": 0.61
  },
  "wand": {
   "file": "weapon_wand.png",
+  "frame_w": 960,
+  "frame_h": 576,
+  "cols": 4,
+  "rows": 3,
+  "anims": {
+   "idle": {
+    "frames": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "tics": [
+     7,
+     7,
+     7,
+     7
+    ]
+   },
+   "attack": {
+    "frames": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "tics": [
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3
+    ]
+   }
+  },
+  "triangles": 26256,
+  "anchor": [
+   480,
+   576
+  ],
+  "screen_cx": 0.61
+ },
+ "crossbow": {
+  "file": "weapon_crossbow.png",
   "frame_w": 960,
   "frame_h": 576,
   "cols": 4,
@@ -73,9 +126,15 @@
      5,
      6,
      7,
-     8
+     8,
+     9,
+     10,
+     11
     ],
     "tics": [
+     3,
+     3,
+     3,
      3,
      3,
      3,
@@ -84,52 +143,7 @@
     ]
    }
   },
-  "triangles": 19052,
-  "anchor": [
-   480,
-   576
-  ],
-  "screen_cx": 0.6
- },
- "crossbow": {
-  "file": "weapon_crossbow.png",
-  "frame_w": 960,
-  "frame_h": 576,
-  "cols": 4,
-  "rows": 3,
-  "anims": {
-   "idle": {
-    "frames": [
-     0,
-     1,
-     2
-    ],
-    "tics": [
-     10,
-     10,
-     10
-    ]
-   },
-   "attack": {
-    "frames": [
-     3,
-     4,
-     5,
-     6,
-     7,
-     8
-    ],
-    "tics": [
-     4,
-     4,
-     4,
-     4,
-     4,
-     4
-    ]
-   }
-  },
-  "triangles": 20948,
+  "triangles": 30984,
   "anchor": [
    480,
    576
