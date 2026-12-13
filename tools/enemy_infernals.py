@@ -31,7 +31,7 @@ def mats():
     # ------------------------------------------------------------------------------- Afrit: chiselled basalt + magma fissures
     rg = ridged(TS, TS, 81, 5, (5, 5)); nn = noise2d(TS, TS, 82, 5, (3, 3))
     facet = np.clip(rg * 0.8 + nn * 0.4, 0, 1)
-    alb = ramp(facet, [(0.0, (0.002, 0.002, 0.004)), (0.55, (0.012, 0.011, 0.016)), (1.0, (0.055, 0.042, 0.042))])
+    alb = ramp(facet, [(0.0, (0.016, 0.017, 0.024)), (0.45, (0.042, 0.045, 0.062)), (0.80, (0.088, 0.090, 0.115)), (1.0, (0.150, 0.140, 0.158))])
     hide = Material("afrit_basalt", alb.astype(np.float32), rough=0.70, height=facet, nstr=2.8, uv=(1, 2), spec=0.35, wrap=0.1, rim=0.12)
     c1 = noise2d(TS, TS, 83, 5, (4, 4)); c2 = noise2d(TS, TS, 84, 4, (7, 7))
     crack = np.exp(-((c1 - 0.5) / 0.014) ** 2) * np.clip((noise2d(TS, TS, 85, 3, (3, 3)) - 0.30) * 2.4, 0, 1) + 0.45 * np.exp(-((c2 - 0.5) / 0.009) ** 2) * np.clip((noise2d(TS, TS, 79, 3, (2, 2)) - 0.4) * 3, 0, 1)
