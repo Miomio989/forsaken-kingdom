@@ -17,7 +17,9 @@ def mats():
     if _M:
         return _M
     # ---- Cantor
-    robe = ml.cloth("cantor_robe", (0.045, 0.025, 0.085), seed=51, uv=(6, 3))
+    robe = ml.cloth("cantor_robe", (0.100, 0.040, 0.205), seed=51, uv=(6, 3))
+    mantle = ml.cloth("cantor_mantle", (0.070, 0.030, 0.165), seed=55, uv=(5, 3))
+    rope = ml.cloth("cantor_rope", (0.40, 0.30, 0.10), seed=56, uv=(10, 2))
     inner = Material("cantor_void", (0.006, 0.005, 0.01), rough=0.9)
     # ---- Gargoyle skin: obsidian-crimson hide with glowing ember fissures
     N_ = 30; xx = np.arange(TS)[None, :] / TS; yy = np.arange(TS)[:, None] / TS
@@ -40,11 +42,11 @@ def mats():
     memb = Material("ember_membrane", base.astype(np.float32), rough=0.55, height=(veins * 0.5 + n2 * 0.2), nstr=0.8, emis=em.astype(np.float32), emis_i=1.55,
                     uv=(1, 1), rim=0.7, wrap=0.55, spec=0.5)
     _M.update(
-        robe=robe, inner=inner,
+        robe=robe, inner=inner, mantle=mantle, rope=rope,
         trim=ml.metal("cantor_gold", (0.78, 0.55, 0.17), rough=0.30, seed=52, dent=0.3),
         bone=ml.wax("cantor_bone", (0.55, 0.50, 0.38)),
         eye=ml.flame_core("cantor_eye", (0.75, 0.30, 1.0), 3.4),
-        orb=ml.crystal("arcane_orb", (0.62, 0.24, 1.0), i=2.4, seed=53),
+        orb=ml.crystal("arcane_orb", (0.62, 0.24, 1.0), i=1.5, seed=53),
         rune=ml.crystal("rune_glow", (0.75, 0.45, 1.0), i=2.0, seed=54),
         hide=hide, memb=memb,
         horn=ml.metal("gargoyle_horn", (0.06, 0.05, 0.055), rough=0.30, seed=64, dent=0.2),
@@ -132,6 +134,13 @@ def build_cantor(anim, k, n):
         out += ring_mesh(wr[i] - nz(wr[i] - el[i]) * 0.02, 0.15, 0.011, m["trim"], normal=wr[i] - el[i], segs=24, tseg=8)
         tgt = orb_c - wr[i]
         out += hand(wr[i], nz(tgt + v3(0, 0.02, 0.10)), v3(0, 1, 0) * 1.0 + v3(s_ * 0.3, 0, 0), m["bone"], size=0.95, curl=0.55)
+    # shoulder mantle (draped over the robe, gold-edged) + rope girdle with knotted tassel
+    mc = v3(0, ytop_h - 0.075, -0.005)
+    out += ell(mc, (0.315, 0.092, 0.225), m["mantle"], R=rot3(tilt * 0.3, 0, 0), e=(0.8, 0.9), uv=(3, 2))
+    out += ring_mesh(mc + v3(0, -0.070, 0), 0.285, 0.011, m["trim"], normal=(0, 1, 0), segs=44, tseg=6)
+    gy = ytop_h - 0.50 * Lh
+    out += ring_mesh(v3(sway * 0.12, gy, 0.0), 0.206, 0.024, m["rope"], normal=(0, 1, 0), segs=34, tseg=8)
+    out += tube([v3(0.07, gy - 0.01, 0.17), v3(0.085, gy - 0.12, 0.185), v3(0.075, gy - 0.26, 0.19)], [0.022, 0.026, 0.034], m["rope"], segs=10, n=10, uv=(1, 1))
     # collar, hood, face void, eyes, halo
     hc = v3(0, ytop_h + 0.17, 0.0) + (v3(0, 0, 0) if anim != "death" else v3(0, -0.2 * d, 0.0))
     if anim == "death":
@@ -139,14 +148,15 @@ def build_cantor(anim, k, n):
     Rh = rot3(head_pitch, 0, 0)
     out += ring_mesh(v3(0, ytop_h - 0.01, 0) + (hc - v3(0, ytop_h + 0.17, 0)) * 0.4, 0.13, 0.034, m["robe"], normal=(0, 1, 0), segs=26)
     out += ell(hc + Rh @ v3(0, 0.0, -0.01), (0.165, 0.215, 0.19), m["robe"], R=Rh, e=(0.85, 0.9), uv=(2, 2))
-    out += tube([hc + Rh @ v3(0, 0.12, -0.10), hc + Rh @ v3(0, 0.12, -0.26), hc + Rh @ v3(0, 0.04 - 0.10 * (1 if anim == "death" else 0), -0.44)], [0.07, 0.055, 0.012], m["robe"], segs=14, n=18, uv=(1, 1))
+    out += tube([hc + Rh @ v3(0, 0.12, -0.10), hc + Rh @ v3(0, 0.22, -0.20), hc + Rh @ v3(0, 0.27 - 0.30 * (1 if anim == "death" else 0), -0.42)], [0.095, 0.060, 0.010], m["robe"], segs=14, n=18, uv=(1, 1))
+    out += tube([hc + Rh @ v3(0, 0.10, -0.075), hc + Rh @ v3(0, 0.28, -0.09), hc + Rh @ v3(0, 0.45 - 0.28 * (1 if anim == "death" else 0), -0.20)], [0.135, 0.078, 0.008], m["robe"], segs=14, n=20, uv=(1, 1))   # pointed cowl cone
     out += ell(hc + Rh @ v3(0, -0.01, 0.075), (0.115, 0.15, 0.10), m["inner"], R=Rh)
-    out += ring_mesh(hc + Rh @ v3(0, -0.01, 0.125), 0.105, 0.016, m["trim"], normal=Rh @ v3(0, 0, 1), segs=34, tseg=8)
+    out += ring_mesh(hc + Rh @ v3(0, -0.005, 0.150), 0.096, 0.014, m["trim"], normal=Rh @ v3(0, 0, 1), segs=34, tseg=8)
     eye_s = 1.0 if anim != "death" else max(0.0, 1.0 - 1.6 * d)
     for s_ in (1, -1):
         if eye_s > 0.05:
-            out += ell(hc + Rh @ v3(s_ * 0.045, 0.03, 0.14), (0.030 * eye_s, 0.017 * eye_s, 0.012), m["eye"], R=Rh, nu=12, nv=8)
-    out += ell(hc + Rh @ v3(0, -0.075, 0.138), (0.028, 0.045, 0.012), m["bone"], R=Rh, nu=12, nv=8)   # hint of a skull jaw in the dark
+            out += ell(hc + Rh @ v3(s_ * 0.042, 0.035, 0.168), (0.034 * eye_s, 0.019 * eye_s, 0.014), m["eye"], R=Rh, nu=12, nv=8)
+    out += ell(hc + Rh @ v3(0, -0.075, 0.158), (0.028, 0.045, 0.012), m["bone"], R=Rh, nu=12, nv=8)   # hint of a skull jaw in the dark
     halo_c = hc + v3(0, 0.02, -0.20)
     if anim != "death" or d < 0.5:
         out += ring_mesh(halo_c, 0.36, 0.011, m["trim"], normal=(0, 0, 1), segs=48, tseg=8)
