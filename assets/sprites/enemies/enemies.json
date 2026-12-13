@@ -1,0 +1,296 @@
+{
+ "iron_reaver": {
+  "title": "Iron Reaver",
+  "ppm": 150.0,
+  "frame_w": 338,
+  "frame_h": 368,
+  "ref_px": 359.14,
+  "anims": {
+   "walk": {
+    "file": "iron_reaver_walk.png",
+    "frames": 8,
+    "angles": 8,
+    "loop": true,
+    "fps": 9,
+    "layout": "grid"
+   },
+   "attack": {
+    "file": "iron_reaver_attack.png",
+    "frames": 4,
+    "angles": 8,
+    "loop": false,
+    "fps": 7,
+    "layout": "grid"
+   },
+   "pain": {
+    "file": "iron_reaver_pain.png",
+    "frames": 1,
+    "angles": 8,
+    "loop": false,
+    "fps": 1,
+    "layout": "grid"
+   },
+   "death": {
+    "file": "iron_reaver_death.png",
+    "frames": 6,
+    "angles": 1,
+    "loop": false,
+    "fps": 8,
+    "layout": "strip"
+   }
+  },
+  "hp": 120,
+  "speed": 2.6,
+  "radius": 0.55,
+  "height": 2.2,
+  "kind": "walker",
+  "attack": "throw",
+  "proj": "reaver_axe",
+  "dmg": [
+   14,
+   22
+  ],
+  "melee": [
+   8,
+   14
+  ],
+  "range": 14.0,
+  "pain": 0.35,
+  "eye": 1.95
+ },
+ "cobalt_revenant": {
+  "title": "Cobalt Revenant",
+  "ppm": 150.0,
+  "frame_w": 330,
+  "frame_h": 345,
+  "ref_px": 336.5,
+  "anims": {
+   "walk": {
+    "file": "cobalt_revenant_walk.png",
+    "frames": 8,
+    "angles": 8,
+    "loop": true,
+    "fps": 9,
+    "layout": "grid"
+   },
+   "attack": {
+    "file": "cobalt_revenant_attack.png",
+    "frames": 4,
+    "angles": 8,
+    "loop": false,
+    "fps": 7,
+    "layout": "grid"
+   },
+   "pain": {
+    "file": "cobalt_revenant_pain.png",
+    "frames": 1,
+    "angles": 8,
+    "loop": false,
+    "fps": 1,
+    "layout": "grid"
+   },
+   "death": {
+    "file": "cobalt_revenant_death.png",
+    "frames": 6,
+    "angles": 1,
+    "loop": false,
+    "fps": 8,
+    "layout": "strip"
+   }
+  },
+  "hp": 90,
+  "speed": 3.4,
+  "radius": 0.45,
+  "height": 2.0,
+  "kind": "walker",
+  "attack": "melee",
+  "proj": null,
+  "dmg": [
+   16,
+   26
+  ],
+  "melee": [
+   16,
+   26
+  ],
+  "range": 2.6,
+  "pain": 0.5,
+  "eye": 1.75
+ },
+ "hollow_cantor": {
+  "title": "Hollow Cantor",
+  "ppm": 150.0,
+  "frame_w": 315,
+  "frame_h": 390,
+  "ref_px": 381.26,
+  "anims": {
+   "walk": {
+    "file": "hollow_cantor_walk.png",
+    "frames": 8,
+    "angles": 8,
+    "loop": true,
+    "fps": 9,
+    "layout": "grid"
+   },
+   "attack": {
+    "file": "hollow_cantor_attack.png",
+    "frames": 4,
+    "angles": 8,
+    "loop": false,
+    "fps": 7,
+    "layout": "grid"
+   },
+   "pain": {
+    "file": "hollow_cantor_pain.png",
+    "frames": 1,
+    "angles": 8,
+    "loop": false,
+    "fps": 1,
+    "layout": "grid"
+   },
+   "death": {
+    "file": "hollow_cantor_death.png",
+    "frames": 6,
+    "angles": 1,
+    "loop": false,
+    "fps": 8,
+    "layout": "strip"
+   }
+  },
+  "hp": 55,
+  "speed": 1.8,
+  "radius": 0.42,
+  "height": 1.9,
+  "kind": "floater",
+  "attack": "cast",
+  "proj": "cantor_orb",
+  "dmg": [
+   9,
+   15
+  ],
+  "melee": null,
+  "range": 18.0,
+  "pain": 0.6,
+  "eye": 1.55,
+  "hover": 0.35
+ },
+ "ember_gargoyle": {
+  "title": "Ember Gargoyle",
+  "ppm": 150.0,
+  "frame_w": 495,
+  "frame_h": 390,
+  "ref_px": 381.26,
+  "anims": {
+   "walk": {
+    "file": "ember_gargoyle_walk.png",
+    "frames": 8,
+    "angles": 8,
+    "loop": true,
+    "fps": 9,
+    "layout": "grid"
+   },
+   "attack": {
+    "file": "ember_gargoyle_attack.png",
+    "frames": 4,
+    "angles": 8,
+    "loop": false,
+    "fps": 7,
+    "layout": "grid"
+   },
+   "pain": {
+    "file": "ember_gargoyle_pain.png",
+    "frames": 1,
+    "angles": 8,
+    "loop": false,
+    "fps": 1,
+    "layout": "grid"
+   },
+   "death": {
+    "file": "ember_gargoyle_death.png",
+    "frames": 6,
+    "angles": 1,
+    "loop": false,
+    "fps": 8,
+    "layout": "strip"
+   }
+  },
+  "hp": 40,
+  "speed": 4.2,
+  "radius": 0.4,
+  "height": 1.4,
+  "kind": "flier",
+  "attack": "spit",
+  "proj": "ember_bolt",
+  "dmg": [
+   6,
+   11
+  ],
+  "melee": [
+   5,
+   9
+  ],
+  "range": 16.0,
+  "pain": 0.7,
+  "eye": 1.4,
+  "hover": 1.1
+ },
+ "chasm_naga": {
+  "title": "Chasm Naga",
+  "ppm": 150.0,
+  "frame_w": 420,
+  "frame_h": 443,
+  "ref_px": 433.7,
+  "anims": {
+   "walk": {
+    "file": "chasm_naga_walk.png",
+    "frames": 8,
+    "angles": 8,
+    "loop": true,
+    "fps": 9,
+    "layout": "grid"
+   },
+   "attack": {
+    "file": "chasm_naga_attack.png",
+    "frames": 4,
+    "angles": 8,
+    "loop": false,
+    "fps": 7,
+    "layout": "grid"
+   },
+   "pain": {
+    "file": "chasm_naga_pain.png",
+    "frames": 1,
+    "angles": 8,
+    "loop": false,
+    "fps": 1,
+    "layout": "grid"
+   },
+   "death": {
+    "file": "chasm_naga_death.png",
+    "frames": 6,
+    "angles": 1,
+    "loop": false,
+    "fps": 8,
+    "layout": "strip"
+   }
+  },
+  "hp": 75,
+  "speed": 2.2,
+  "radius": 0.55,
+  "height": 1.9,
+  "kind": "walker",
+  "attack": "spit",
+  "proj": "naga_venom",
+  "dmg": [
+   8,
+   13
+  ],
+  "melee": [
+   12,
+   20
+  ],
+  "range": 12.0,
+  "pain": 0.45,
+  "eye": 1.55
+ }
+}
