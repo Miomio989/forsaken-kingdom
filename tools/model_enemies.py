@@ -38,11 +38,11 @@ BUILDERS.update(enemy_biped.BUILDERS); BUILDERS.update(enemy_flyers.BUILDERS); B
 ANIMS = dict(walk=(8, True, 9), attack=(4, False, 7), pain=(1, False, 1), death=(6, False, 8), wake=(6, False, 7))
 STRIPS = ("death", "wake")      # single-view strips (death = side view, wake = front view)
 SPEC = {
-    "iron_reaver": dict(key="reaver", title="Iron Reaver", wm=2.25, y0=-0.05, y1=2.40, hp=120, speed=2.6, radius=0.55, height=2.2, kind="walker",
+    "iron_reaver": dict(key="reaver", title="Iron Reaver", wm=3.30, y0=-0.17, y1=3.05, hp=120, speed=2.6, radius=0.55, height=2.2, kind="walker",
                         attack="throw", proj="reaver_axe", dmg=(14, 22), melee=(8, 14), range=14.0, pain=0.35, eye=1.95),
-    "cobalt_revenant": dict(key="revenant", title="Cobalt Revenant", wm=2.2, y0=-0.05, y1=2.25, hp=90, speed=3.4, radius=0.45, height=2.0, kind="walker",
+    "cobalt_revenant": dict(key="revenant", title="Cobalt Revenant", wm=3.00, y0=-0.14, y1=3.05, hp=90, speed=3.4, radius=0.45, height=2.0, kind="walker",
                             attack="melee", proj=None, dmg=(16, 26), melee=(16, 26), range=2.6, pain=0.5, eye=1.75),
-    "hollow_cantor": dict(key="cantor", title="Hollow Cantor", wm=2.1, y0=-0.05, y1=2.55, hp=55, speed=1.8, radius=0.42, height=1.9, kind="floater",
+    "hollow_cantor": dict(key="cantor", title="Hollow Cantor", wm=3.20, y0=-0.12, y1=2.55, hp=55, speed=1.8, radius=0.42, height=1.9, kind="floater",
                           attack="cast", proj="cantor_orb", dmg=(9, 15), melee=None, range=18.0, pain=0.6, eye=1.55, hover=0.35),
     "ember_gargoyle": dict(key="gargoyle", title="Ember Gargoyle", wm=3.3, y0=-0.05, y1=2.55, hp=40, speed=4.2, radius=0.4, height=1.4, kind="flier",
                            attack="spit", proj="ember_bolt", dmg=(6, 11), melee=(5, 9), range=16.0, pain=0.7, eye=1.4, hover=1.1),

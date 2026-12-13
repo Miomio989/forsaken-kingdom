@@ -25,6 +25,12 @@ v0.00.00.00.4:
 - [Update 4] Expanded and reworked Level 01 (`engine/level_builder.py`, `engine/level_details.py`): soaring multi-segment Gothic ribbed vaulted ceiling in the Grand Cathedral, curved stone viaduct underside arches, redesigned Obsidian Obelisk Belfry corner spires, curved barrel-vault dungeon arches, new 15th landmark (Abyssal Catacomb Balcony overlooking the storm chasm), distant abyssal chasm monoliths, adaptive quad subdivision for crisp 6-channel ray-cast lighting, and 146 placed props across all 12 types (`04_level_blueprint.png`, 64.6k tris, 181 lights).
 - [Update 5] Upgraded GLSL & preview lighting with Build-Engine distance depth-cueing, per-pixel dynamic flash specular highlights, and `glTexSubImage2D` HUD texture reuse (`engine/renderer.py`, `tools/render_previews.py`); crafted 6 pre-rendered sculpted PBR Gothic UI assets (`tools/build_ui_assets.py`, `assets/ui/`, `22_ui_assets_showcase.png`) integrated into `engine/hud.py`; re-rendered all 13 in-engine 1366x768 vistas (`05`–`13`, `18`–`21`) and expanded QA (`tests/test_lighting.py`).
 
+v0.00.00.00.5:
+- [Update 1] Bestiary foundation (`tools/rigkit.py`, `tools/model_enemies.py`, `engine/enemies.py`): IK skeletons and welded skinning, 7 original enemies (Iron Reaver, Cobalt Revenant, Hollow Cantor, Ember Gargoyle, Chasm Naga, Basalt Afrit, Death Wyvern) baked to 8-direction PBR sprite sheets with enemy FX, Doom-style AI runtime and vitality gauge UI.
+- [Update 2] APainty hand-paint pass over 26 tileable textures (`tools/apainty_texture_pass.py`, stratified seam-safe two-pass painting).
+- [Update 3] Remodelled the Cobalt Revenant and Iron Reaver from stacked blocks into continuous lofted plate (tapered cuirass, domed pauldrons, lathe-turned great-helm / skull-helm, armoured thighs, greaves and sleeves); Hollow Cantor hood eyes made readable.
+- [Update 4] Re-baked the three remodelled enemies on enlarged canvases (no more clipped swords, horns, boots or casting arms) and fixed corpse placement in `finish_fall`: fallen bodies now stay on the flagstones and settle toward the sprite centre. Previews `23`-`25` refreshed.
+- [Update 5] New APainty cloth family (drape folds, fabric sheen, pulled threads) painted onto both banners, both carpets and the cobalt runestone; catalogs `01`-`03` rebuilt.
 ---
 
 [The work guidelines are crucial; study them thoroughly before even considering starting any work or project-related reasoning.] **[工作指南至關重要；在考慮開始任何工作或專案相關推理之前，請先徹底研讀。]**

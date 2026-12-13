@@ -2,9 +2,9 @@
  "iron_reaver": {
   "title": "Iron Reaver",
   "ppm": 150.0,
-  "frame_w": 338,
-  "frame_h": 368,
-  "ref_px": 359.14,
+  "frame_w": 495,
+  "frame_h": 483,
+  "ref_px": 455.92,
   "anims": {
    "walk": {
     "file": "iron_reaver_walk.png",
@@ -61,9 +61,9 @@
  "cobalt_revenant": {
   "title": "Cobalt Revenant",
   "ppm": 150.0,
-  "frame_w": 330,
-  "frame_h": 345,
-  "ref_px": 336.5,
+  "frame_w": 450,
+  "frame_h": 479,
+  "ref_px": 456.14,
   "anims": {
    "walk": {
     "file": "cobalt_revenant_walk.png",
@@ -120,9 +120,9 @@
  "hollow_cantor": {
   "title": "Hollow Cantor",
   "ppm": 150.0,
-  "frame_w": 315,
-  "frame_h": 390,
-  "ref_px": 381.26,
+  "frame_w": 480,
+  "frame_h": 401,
+  "ref_px": 381.57,
   "anims": {
    "walk": {
     "file": "hollow_cantor_walk.png",

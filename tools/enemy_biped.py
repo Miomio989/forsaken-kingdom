@@ -234,6 +234,14 @@ def finish_fall(meshes, ex, B, m, pivot=(0.0, 0.0, -0.12), thick=0.20):
     pv = np.asarray(pivot, float)
     T = xf(mat_t(*(pv + v3(0, thick * math.sin(th) + (0.03 if th > 1.4 else 0.0), -0.05 * math.sin(th)))), Rg, mat_t(*(-pv)))
     out = [mm.transformed(T) for mm in meshes]
+    # keep the corpse ON the flagstones (nothing below y=0) and ease it towards the sprite centre as it settles, so the
+    # fallen body never leaves the frame (v0.00.00.00.5 [5/8])
+    allp = np.vstack([mm.P for mm in out])
+    w = float(np.clip((th - 0.5) / (1.5708 - 0.5), 0.0, 1.0))
+    zc = 0.5 * (float(allp[:, 2].min()) + float(allp[:, 2].max()))
+    dy = max(0.0, -float(allp[:, 1].min()))
+    if dy > 1e-4 or w > 0.0:
+        out = [mm.transformed(M4(v3(0.0, dy, -zc * w))) for mm in out]
     if ex.get("dead_axes"):
         for (x, z, a) in ((0.85, 0.30, 0.6), (-0.9, -0.1, -1.2)):
             axm = axe_meshes(v3(0, 0.03, 0), (math.sin(a), 0, math.cos(a)), (0, 1, 0), m)

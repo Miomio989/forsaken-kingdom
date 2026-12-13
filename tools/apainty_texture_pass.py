@@ -54,6 +54,12 @@ RECIPES = {
     "wall_knights_relief":    dict(fam="stone", grime="#1a1612", dust="#c0b8a0", chip="#ece4c8", seed=44, moss=0.0, cracks=5, glaze=("#e0a060", "#405880")),
     "wall_guardian_statue":   dict(fam="stone", grime="#1a1814", dust="#b8b8b0", chip="#e8e8e0", seed=45, moss=0.2, cracks=4, glaze=("#e0b070", "#405070")),
     "wall_obsidian_skull":    dict(fam="stone", grime="#08080c", dust="#8a80a0", chip="#c0b8d8", seed=46, moss=0.0, cracks=4, glaze=("#b06070", "#303a70")),
+    # ---- v0.00.00.00.5 [5/8]: cloth family (velvet banners, damask carpets) + arcane runestone ------------------------------
+    "wall_banner_crimson":    dict(fam="cloth", grime="#1c0508", dust="#e8a8a0", chip="#ffd890", seed=51, moss=0.0, cracks=0, glaze=("#ff9060", "#402060")),
+    "wall_banner_cobalt":     dict(fam="cloth", grime="#050a1c", dust="#a0b8f0", chip="#ffe0a0", seed=52, moss=0.0, cracks=0, glaze=("#ffb060", "#2040a0")),
+    "flat_crimson_carpet":    dict(fam="cloth", grime="#1c0508", dust="#e8a8a0", chip="#ffd890", seed=53, moss=0.0, cracks=0, glaze=("#ff9060", "#402060"), flat=True),
+    "flat_chaos_star":        dict(fam="cloth", grime="#14081c", dust="#d0a8e8", chip="#ffd890", seed=54, moss=0.0, cracks=0, glaze=("#ff8060", "#4030a0"), flat=True),
+    "flat_cobalt_runestone":  dict(fam="floor", grime="#050a1c", dust="#8aa0d8", chip="#b8d8ff", seed=55, moss=0.0, cracks=5, glaze=("#6080e0", "#203080")),
 }
 
 
@@ -85,11 +91,11 @@ def script_for(name, r, density=1.0):
     fam = r["fam"]
     n = lambda k: max(1, int(k * density))
     # ---- grime: fine soot / damp streaks running down from the ledges (many, slender, light)
-    A(f'layer new name=grime blend=multiply opacity={0.85 if fam != "iron" else 0.6}')
-    N = n(30 if fam != "floor" else 20)
+    A(f'layer new name=grime blend=multiply opacity={0.85 if fam not in ("iron", "cloth") else 0.6 if fam == "iron" else 0.42}')
+    N = n(30 if fam not in ("floor",) and not r.get("flat") else 20)
     for i in range(N):
         x, y = sp(rnd, i, N); ln = R(rnd, 36, 100)
-        if fam == "floor":
+        if fam == "floor" or r.get("flat"):
             p = wander(rnd, x, y, 3, ln / 3, R(rnd, 0, 6.28), 0.9)
         else:
             p = [(x, y), (x + R(rnd, -4, 4), y + ln * 0.5), (x + R(rnd, -7, 7), min(HI, y + ln))]
@@ -115,6 +121,26 @@ def script_for(name, r, density=1.0):
         for i in range(N):
             cx, cy = sp(rnd, i, N)
             A(f'stroke pts="{pts(wander(rnd, cx, cy, 3, 18, R(rnd, 0, 6.28), 1.2))}" brush=watercolor size={R(rnd, 16, 30):.0f} flow=0.25 opacity=0.5 color=#4a1612')
+    if fam == "cloth":
+        # soft vertical drape folds (multiply) + sheen along the fold crests (soft-light) + pulled threads / frayed wear (fine pencil)
+        flat = r.get("flat", False)
+        A("layer new name=folds blend=multiply opacity=0.55")
+        N = n(14)
+        for i in range(N):
+            x, y = sp(rnd, i, N); ln = R(rnd, 90, 200)
+            q = [(x, y), (x + R(rnd, -8, 8), y + ln * 0.5), (x + R(rnd, -14, 14), min(HI, y + ln))] if not flat else wander(rnd, x, y, 3, ln / 3, R(rnd, 0, 6.28), 0.7)
+            A(f'stroke pts="{pts(q)}" brush=airbrush size={R(rnd, 14, 30):.0f} flow=0.14 opacity={R(rnd, 0.25, 0.5):.2f} color={r["grime"]} p=bell')
+        A("layer new name=sheen blend=soft-light opacity=0.7")
+        for i in range(N):
+            x, y = sp(rnd, i + 3, N); ln = R(rnd, 70, 150)
+            q = [(x + 9, y), (x + 9 + R(rnd, -6, 6), y + ln * 0.5), (x + 9 + R(rnd, -10, 10), min(HI, y + ln))] if not flat else wander(rnd, x, y, 3, ln / 3, R(rnd, 0, 6.28), 0.7)
+            A(f'stroke pts="{pts(q)}" brush=airbrush size={R(rnd, 6, 14):.0f} flow=0.2 opacity={R(rnd, 0.3, 0.55):.2f} color={r["dust"]} p=bell')
+        A("layer new name=threads blend=normal opacity=0.55")
+        N = n(26)
+        for i in range(N):
+            x, y = sp(rnd, i, N); ln = R(rnd, 10, 26)
+            a0 = math.pi / 2 + R(rnd, -0.25, 0.25) if i % 3 else R(rnd, -0.2, 0.2)
+            A(f'stroke pts="{pts([(x, y), (x + math.cos(a0) * ln * 0.5 + R(rnd, -1.5, 1.5), y + math.sin(a0) * ln * 0.5), (x + math.cos(a0) * ln, y + math.sin(a0) * ln)])}" brush=pencil size={R(rnd, 0.8, 1.3):.1f} opacity={R(rnd, 0.2, 0.42):.2f} color={r["chip"]} taper=0.3,0.4')
     # ---- dust (dry chalk, soft-light) + chipped arrises / scratches (fine pencil)
     A("layer new name=dust blend=soft-light opacity=0.65")
     N = n(24)
@@ -130,7 +156,7 @@ def script_for(name, r, density=1.0):
     # ---- hairline cracks (ink, tapered) with a soft bevel highlight beside them
     A("layer new name=cracks blend=multiply opacity=0.75")
     cr = []
-    for i in range(n(2)):
+    for i in range(n(2) if r["cracks"] else 0):
         x, y = sp(rnd, i * 3 + 1, max(4, n(6)))
         p = wander(rnd, x, y, rnd.randint(4, 6), R(rnd, 8, 14), R(rnd, 0, 6.28), 0.45); cr.append(p)
         A(f'stroke pts="{pts(p)}" brush=ink size={R(rnd, 0.8, 1.4):.1f} color=#1a120d taper=0.3,0.4 opacity=0.65')
