@@ -154,8 +154,9 @@ def build_reaver(anim, k, n):
                      limb_r=dict(thigh=0.138, knee=0.104, ankle=0.072, uarm=0.100, elbow=0.082, wrist=0.064))
     Rc, Rp = J["Rc"], J["Rp"]
     # ---- cuirass: breastplate + backplate + banded belly lames (the belly ring follows the lower spine)
-    out += blk(J["chest"] + Rc @ v3(0, -0.02, 0.045), (0.285, 0.235, 0.165), m["iron"], R=Rc, r=0.42, uv=(2, 2))
-    out += blk(J["chest"] + Rc @ v3(0, -0.02, -0.06), (0.275, 0.235, 0.140), m["iron"], R=Rc, r=0.42, uv=(2, 2))
+    out += tube([J["waist"] + Rc @ v3(0, -0.02, 0), J["chest"] + Rc @ v3(0, -0.04, 0), J["neckb"] + Rc @ v3(0, -0.02, 0)],
+                [(0.250, 0.185), (0.350, 0.225), (0.180, 0.150)], m["iron"], segs=30, n=40, uv=(2, 2), up=tuple(Rc @ v3(1, 0, 0)))
+    out += tube([J["waist"] + Rc @ v3(0, 0.0, 0.17), J["chest"] + Rc @ v3(0, 0.02, 0.222), J["chest"] + Rc @ v3(0, 0.16, 0.20)], [0.018, 0.024, 0.016], m["bronze"], segs=10, n=16, uv=(1, 3))
     out += ring_mesh(J["chest"] + Rc @ v3(0, 0.02, 0.02), 0.20, 0.022, m["bronze"], normal=Rc @ v3(0, 1, 0), segs=36)
     for i, f in enumerate((0.05, 0.32, 0.62)):
         c = lerp(J["waist"], J["pel"], f) + J["Rlow"] @ v3(0, 0.0, 0.0)
@@ -164,17 +165,21 @@ def build_reaver(anim, k, n):
     # ---- pauldrons with spikes, bracers, knee cops, greaves, tassets
     for s_, nm in ((1, "L"), (-1, "R")):
         sh = J["sh" + nm]
-        out += blk(sh + Rc @ v3(s_ * 0.05, 0.065, 0), (0.17, 0.095, 0.17), m["iron"], R=Rc @ rot3(0, 0, s_ * -0.5), r=0.42)
-        out += blk(sh + Rc @ v3(s_ * 0.085, 0.015, 0), (0.15, 0.075, 0.15), m["iron"], R=Rc @ rot3(0, 0, s_ * -0.75), r=0.42)
+        out += ell(sh + Rc @ v3(s_ * 0.06, 0.065, 0), (0.200, 0.115, 0.185), m["iron"], R=Rc @ rot3(0, 0, s_ * -0.35), e=(0.72, 0.78), nu=32, nv=18, uv=(2, 2))
+        out += ell(sh + Rc @ v3(s_ * 0.105, 0.000, 0), (0.175, 0.080, 0.165), m["iron"], R=Rc @ rot3(0, 0, s_ * -0.55), e=(0.65, 0.75), nu=28, nv=14)
+        out += ring_mesh(sh + Rc @ v3(s_ * 0.06, 0.03, 0), 0.178, 0.016, m["bronze"], normal=Rc @ rot3(0, 0, s_ * -0.35) @ v3(0, 1, 0), segs=26, tseg=8)
+        out += horn(sh + Rc @ v3(s_ * 0.02, 0.15, 0.06), Rc @ v3(s_ * 0.2, 1.0, 0.3), 0.14, 0.032, m["bronze"], n=4, segs=10)
         out += horn(sh + Rc @ v3(s_ * 0.06, 0.12, 0), Rc @ v3(s_ * 0.5, 1.0, -0.1), 0.19, 0.036, m["iron"], bend=(0, 0, 0.0), curl=0.0, n=4, segs=10)
         el, wr = J["el" + nm], J["wr" + nm]
-        out += tube([lerp(el, wr, 0.22), lerp(el, wr, 0.6), lerp(el, wr, 0.97)], [0.080, 0.072, 0.067], m["iron"], segs=14, n=12, uv=(1, 1), round_ends=False, caps=False)
+        out += tube([lerp(el, wr, 0.22), lerp(el, wr, 0.6), lerp(el, wr, 0.97)], [0.092, 0.084, 0.076], m["iron"], segs=16, n=12, uv=(1, 1), round_ends=False, caps=False)
         out += sphere(el, 0.078, m["iron"])
         kn, an, hp = J["knee" + nm], J["ankle" + nm], J["hip" + nm]
         out += blk(kn + v3(0, 0.0, 0.07), (0.075, 0.085, 0.055), m["iron"], R=J["Rp"], r=0.45)
         out += horn(kn + v3(0, 0, 0.11), (0, 0.0, 1.0), 0.09, 0.022, m["bronze"], n=3, segs=8)
-        out += tube([lerp(kn, an, 0.18), lerp(kn, an, 0.55), lerp(kn, an, 0.95)], [0.096, 0.087, 0.078], m["iron"], segs=14, n=10, uv=(1, 1), round_ends=False, caps=False)
-        out += blk(lerp(hp, kn, 0.42) + Rp @ v3(s_ * 0.02, 0, 0.04), (0.085, 0.14, 0.04), m["iron"], R=Rp, r=0.4)
+        out += tube([lerp(kn, an, 0.18), lerp(kn, an, 0.55), lerp(kn, an, 0.95)], [0.120, 0.104, 0.086], m["iron"], segs=18, n=10, uv=(1, 1), round_ends=False, caps=False)
+        out += tube([lerp(hp, kn, 0.06), lerp(hp, kn, 0.5), lerp(hp, kn, 0.95)], [0.162, 0.142, 0.118], m["rust"], segs=20, n=12, uv=(1, 2), round_ends=False, caps=False)
+        out += blk(lerp(hp, kn, 0.42) + Rp @ v3(s_ * 0.02, 0, 0.12), (0.100, 0.150, 0.040), m["iron"], R=Rp, r=0.45)
+        out += ell(kn + Rp @ v3(0, 0.0, 0.065), (0.115, 0.105, 0.090), m["iron"], R=Rp, e=(0.75, 0.75), nu=24, nv=14)
     # ---- loincloth (hangs with delayed sway)
     ph = k / n if anim in ("walk", "idle") else 0.0
     for off, wdt in ((0.0, 0.17),):
@@ -191,10 +196,11 @@ def build_reaver(anim, k, n):
     out += revenant_cape(J, m, ph, 0.07 if anim in ("walk", "idle") else 0.12, mat="cape_r", w=1.12, back=0.10, drop=0.82, rag=1.0)
     # ---- helm: iron skull, brow ridge, eye slit (emissive), tusked jaw guard, two big horns
     hd, Rh = J["head"], J["Rh"]
-    out += ell(hd + Rh @ v3(0, 0.02, -0.005), (0.172, 0.18, 0.18), m["iron"], R=Rh, e=(0.8, 0.8), uv=(2, 2))
-    out += blk(hd + Rh @ v3(0, 0.0, 0.115), (0.15, 0.135, 0.08), m["iron"], R=Rh, r=0.5)
-    out += blk(hd + Rh @ v3(0, 0.05, 0.15), (0.16, 0.036, 0.055), m["bronze"], R=Rh, r=0.5)
-    out += blk(hd + Rh @ v3(0, 0.005, 0.185), (0.12, 0.014, 0.03), m["eye_r"], R=Rh, r=0.5)
+    prof = [(0.130, -0.150), (0.175, -0.120), (0.200, -0.050), (0.205, 0.030), (0.190, 0.100), (0.150, 0.158), (0.090, 0.200), (0.0, 0.222)]
+    out += place(lathe(prof, m["iron"], segs=40, uv=(2, 1)), M4(hd, Rh @ np.diag([0.95, 1.0, 1.08])))
+    out += ell(hd + Rh @ v3(0, -0.05, 0.12), (0.150, 0.130, 0.100), m["iron"], R=Rh, e=(0.72, 0.85), nu=30, nv=16, uv=(2, 2))
+    out += ell(hd + Rh @ v3(0, 0.07, 0.15), (0.165, 0.045, 0.070), m["bronze"], R=Rh @ rot3(-0.25, 0, 0), e=(0.7, 0.8), nu=26, nv=12)
+    out += blk(hd + Rh @ v3(0, 0.020, 0.205), (0.135, 0.017, 0.030), m["eye_r"], R=Rh, r=0.5)
     out += tube([hd + Rh @ v3(-0.11, -0.04, 0.06), hd + Rh @ v3(0, -0.12, 0.13), hd + Rh @ v3(0.11, -0.04, 0.06)], [0.025, 0.028, 0.025], m["iron"], segs=10, n=14)
     for s_ in (1, -1):
         out += horn(hd + Rh @ v3(s_ * 0.14, 0.08, 0.0), Rh @ v3(s_ * 1.0, 0.10, 0.0), 0.27, 0.058, m["horn"], bend=tuple(Rh @ v3(s_ * -0.15, 1.0, 0.55)), curl=0.50, n=8)
@@ -237,7 +243,7 @@ def finish_fall(meshes, ex, B, m, pivot=(0.0, 0.0, -0.12), thick=0.20):
 
 # --------------------------------------------------------------------------------------------- COBALT REVENANT
 def revenant_biped():
-    return Biped(hip_w=0.135, sh_w=0.262, thigh=0.45, shin=0.46, ankle=0.09, spine=0.56, neck=0.095, uarm=0.29, farm=0.28, head_r=0.125)
+    return Biped(hip_w=0.150, sh_w=0.300, thigh=0.43, shin=0.44, ankle=0.10, spine=0.56, neck=0.085, uarm=0.30, farm=0.29, head_r=0.14)
 
 
 def sword_meshes(origin, blade_dir, flat_dir, m, L=1.05):
@@ -334,34 +340,48 @@ def build_revenant(anim, k, n):
     m = mats(); B = revenant_biped()
     P, ex = revenant_pose(anim, k, n, B)
     J = B.solve(**P)
-    out = skin_biped(J, B, dict(skin=m["skin_k"], under=m["under_k"], boot=m["silver"]), boot_s=1.15,
-                     torso_r=dict(pel=(0.19, 0.13), waist=(0.158, 0.118), chest=(0.245, 0.155), neck=(0.082, 0.082)),
-                     limb_r=dict(thigh=0.108, knee=0.082, ankle=0.058, uarm=0.066, elbow=0.056, wrist=0.047))
+    out = skin_biped(J, B, dict(skin=m["skin_k"], under=m["under_k"], boot=m["silver"]), boot_s=1.3,
+                     torso_r=dict(pel=(0.205, 0.145), waist=(0.170, 0.128), chest=(0.285, 0.185), neck=(0.095, 0.095)),
+                     limb_r=dict(thigh=0.118, knee=0.090, ankle=0.066, uarm=0.080, elbow=0.064, wrist=0.052))
     Rc, Rp = J["Rc"], J["Rp"]
-    # plate: breast + back, gorget, fauld, cuisses, greaves, couters, vambraces, pauldron lames
-    out += blk(J["chest"] + Rc @ v3(0, 0.0, 0.04), (0.262, 0.228, 0.165), m["silver"], R=Rc, r=0.38, uv=(2, 2))
-    out += blk(J["chest"] + Rc @ v3(0, 0.0, -0.06), (0.255, 0.228, 0.14), m["silver"], R=Rc, r=0.38, uv=(2, 2))
-    out += ell(J["chest"] + Rc @ v3(0, 0.03, 0.205), (0.045, 0.064, 0.02), m["gold"], R=Rc, nu=14, nv=8)
-    out += ring_mesh(J["neckb"] + Rc @ v3(0, -0.02, 0), 0.108, 0.032, m["silver"], normal=Rc @ v3(0, 1, 0), segs=26)
-    out += ring_mesh(J["neckb"] + Rc @ v3(0, -0.035, 0), 0.132, 0.015, m["gold"], normal=Rc @ v3(0, 1, 0), segs=26, tseg=8)
-    wc = lerp(J["waist"], J["pel"], 0.40)
-    out += blk(wc + J["Rlow"] @ v3(0, 0.0, 0.02), (0.205, 0.150, 0.150), m["silver"], R=J["Rlow"], r=0.55, uv=(2, 2))          # one smooth abdomen plate
-    out += tube([J["pel"] + Rp @ v3(-0.20, -0.02, 0.0), J["pel"] + Rp @ v3(0.0, -0.03, 0.17), J["pel"] + Rp @ v3(0.20, -0.02, 0.0)], [0.034, 0.036, 0.034], m["skin_k"], segs=12, n=24, uv=(4, 1))   # belt
-    out += blk(J["pel"] + Rp @ v3(0, -0.03, 0.195), (0.05, 0.05, 0.02), m["gold"], R=Rp, r=0.5)                                      # buckle
-    out += blk(J["pel"] + Rp @ v3(0, -0.20, 0.15), (0.11, 0.14, 0.04), m["silver"], R=Rp @ rot3(0.15, 0, 0), r=0.45)               # tasset
-    out += ring_mesh(J["pel"] + Rp @ v3(0, -0.02, 0), 0.20, 0.017, m["gold"], normal=Rp @ v3(0, 1, 0), segs=28, tseg=8)
+    xs = tuple(Rc @ v3(1, 0, 0))
+    # ---- cuirass: ONE lofted plate shell (V-taper: hip -> waist -> broad chest -> sloped shoulder line), gold keel + trim
+    out += tube([J["pel"] + Rp @ v3(0, -0.01, 0), J["waist"], J["chest"] + Rc @ v3(0, -0.03, 0), J["neckb"] + Rc @ v3(0, -0.015, 0)],
+                [(0.222, 0.160), (0.186, 0.142), (0.318, 0.206), (0.148, 0.126)], m["silver"], segs=28, n=44, uv=(2, 2), up=xs)
+    out += tube([J["waist"] + Rc @ v3(0, 0.02, 0.150), J["chest"] + Rc @ v3(0, 0.02, 0.208), J["chest"] + Rc @ v3(0, 0.15, 0.188)],
+                [0.017, 0.022, 0.015], m["gold"], segs=10, n=18, uv=(1, 3))
+    out += ell(J["chest"] + Rc @ v3(0, 0.05, 0.210), (0.050, 0.068, 0.022), m["gold"], R=Rc, nu=16, nv=10)
+    out += ring_mesh(J["neckb"] + Rc @ v3(0, -0.03, 0), 0.128, 0.034, m["silver"], normal=Rc @ v3(0, 1, 0), segs=28)
+    out += ring_mesh(J["neckb"] + Rc @ v3(0, -0.055, 0), 0.150, 0.016, m["gold"], normal=Rc @ v3(0, 1, 0), segs=28, tseg=8)
+    out += ring_mesh(lerp(J["waist"], J["pel"], 0.12), 0.190, 0.016, m["gold"], normal=J["Rlow"] @ v3(0, 1, 0), segs=28, tseg=8)
+    out += tube([J["pel"] + Rp @ v3(-0.225, -0.015, 0.0), J["pel"] + Rp @ v3(0.0, -0.03, 0.175), J["pel"] + Rp @ v3(0.225, -0.015, 0.0)], [0.038, 0.040, 0.038], m["skin_k"], segs=12, n=26, uv=(4, 1))
+    out += blk(J["pel"] + Rp @ v3(0, -0.03, 0.205), (0.058, 0.058, 0.022), m["gold"], R=Rp, r=0.55)
+    # fauld lames (three overlapping curved skirts) + side tassets
+    for i, (dy, wd) in enumerate(((-0.12, 0.232), (-0.20, 0.215), (-0.28, 0.195))):
+        out += tube([J["pel"] + Rp @ v3(-wd, dy + 0.05, -0.02), J["pel"] + Rp @ v3(-wd * 0.62, dy, 0.165 - 0.02 * i), J["pel"] + Rp @ v3(0.0, dy - 0.01, 0.200 - 0.02 * i),
+                     J["pel"] + Rp @ v3(wd * 0.62, dy, 0.165 - 0.02 * i), J["pel"] + Rp @ v3(wd, dy + 0.05, -0.02)],
+                    [0.050, 0.052, 0.054, 0.052, 0.050], m["silver"], segs=12, n=34, uv=(3, 1), round_ends=True)
     for s_, nm in ((1, "L"), (-1, "R")):
         sh = J["sh" + nm]
-        for i, (dy, wsz) in enumerate(((0.05, 0.115), (0.015, 0.105), (-0.02, 0.095))):
-            out += blk(sh + Rc @ v3(s_ * (0.05 + 0.02 * i), dy * 1.3, 0), (wsz * 1.38, 0.044, wsz * 1.45), m["silver"], R=Rc @ rot3(0, 0, s_ * (-0.35 - 0.2 * i)), r=0.4)
-        out += blk(sh + Rc @ v3(s_ * 0.07, 0.10, 0), (0.04, 0.026, 0.13), m["gold"], R=Rc @ rot3(0, 0, s_ * -0.35), r=0.5)
+        # domed pauldron: big shoulder cop + two lames + gold rim and a spiked finial
+        out += ell(sh + Rc @ v3(s_ * 0.045, 0.060, 0.0), (0.170, 0.105, 0.150), m["silver"], R=Rc @ rot3(0, 0, s_ * -0.28), e=(0.72, 0.78), nu=32, nv=18, uv=(2, 2))
+        out += ell(sh + Rc @ v3(s_ * 0.085, -0.010, 0.0), (0.150, 0.060, 0.135), m["silver"], R=Rc @ rot3(0, 0, s_ * -0.42), e=(0.6, 0.7), nu=28, nv=14)
+        out += ell(sh + Rc @ v3(s_ * 0.120, -0.070, 0.0), (0.125, 0.052, 0.115), m["silver"], R=Rc @ rot3(0, 0, s_ * -0.55), e=(0.6, 0.7), nu=26, nv=12)
+        out += ring_mesh(sh + Rc @ v3(s_ * 0.050, 0.020, 0.0), 0.150, 0.014, m["gold"], normal=Rc @ rot3(0, 0, s_ * -0.28) @ v3(0, 1, 0), segs=26, tseg=8)
+        out += horn(sh + Rc @ v3(s_ * 0.075, 0.150, 0.0), Rc @ v3(s_ * 0.35, 1.0, 0.0), 0.10, 0.030, m["gold"], n=5, segs=10)
         el, wr = J["el" + nm], J["wr" + nm]
-        out += tube([lerp(el, wr, 0.18), lerp(el, wr, 0.6), lerp(el, wr, 0.97)], [0.070, 0.064, 0.058], m["silver"], segs=14, n=10, uv=(1, 1), round_ends=False, caps=False)
-        out += sphere(el, 0.070, m["silver"]); out += ell(el + Rc @ v3(s_ * 0.0, 0.0, -0.04), (0.02, 0.03, 0.03), m["gold"])
+        # sleeves of plate: rerebrace (upper) + vambrace (lower), couter cop with spike, flared gauntlet cuff
+        out += tube([lerp(J["sh" + nm], el, 0.10), lerp(J["sh" + nm], el, 0.55), lerp(J["sh" + nm], el, 0.97)], [0.096, 0.088, 0.080], m["silver"], segs=18, n=14, uv=(1, 1), round_ends=False, caps=False)
+        out += tube([lerp(el, wr, 0.04), lerp(el, wr, 0.45), lerp(el, wr, 0.98)], [0.082, 0.078, 0.066], m["silver"], segs=18, n=14, uv=(1, 1), round_ends=False, caps=False)
+        out += tube([lerp(el, wr, 0.82), lerp(el, wr, 0.99), wr + nz(wr - el) * 0.05], [0.066, 0.072, 0.078], m["gold"], segs=16, n=8, uv=(2, 1), round_ends=False, caps=False)
+        out += ell(el, (0.092, 0.092, 0.092), m["silver"], e=(0.8, 0.8), nu=22, nv=14)
+        out += horn(el + Rc @ v3(s_ * 0.0, 0.0, -0.06), Rc @ v3(s_ * 0.25, 0.0, -1.0), 0.09, 0.028, m["gold"], n=5, segs=10)
         kn, an, hp = J["knee" + nm], J["ankle" + nm], J["hip" + nm]
-        out += blk(kn + v3(0, 0, 0.08), (0.075, 0.088, 0.056), m["silver"], R=Rp, r=0.45)
-        out += tube([lerp(kn, an, 0.15), lerp(kn, an, 0.55), lerp(kn, an, 0.96)], [0.086, 0.076, 0.066], m["silver"], segs=14, n=10, uv=(1, 1), round_ends=False, caps=False)
-        out += tube([lerp(hp, kn, 0.10), lerp(hp, kn, 0.55), lerp(hp, kn, 0.90)], [0.120, 0.106, 0.090], m["silver"], segs=14, n=10, uv=(1, 1), round_ends=False, caps=False)
+        out += tube([lerp(hp, kn, 0.06), lerp(hp, kn, 0.5), lerp(hp, kn, 0.96)], [0.138, 0.124, 0.104], m["silver"], segs=20, n=14, uv=(1, 1), round_ends=False, caps=False)
+        out += tube([lerp(kn, an, 0.05), lerp(kn, an, 0.45), lerp(kn, an, 0.98)], [0.100, 0.088, 0.070], m["silver"], segs=20, n=14, uv=(1, 1), round_ends=False, caps=False)
+        out += ell(kn + Rp @ v3(0, 0.0, 0.06), (0.112, 0.104, 0.100), m["silver"], R=Rp, e=(0.75, 0.75), nu=24, nv=14)
+        out += ring_mesh(kn + Rp @ v3(0, 0.0, 0.03), 0.105, 0.013, m["gold"], normal=Rp @ v3(0, 0, 1), segs=22, tseg=8)
+        out += horn(kn + Rp @ v3(0, 0.0, 0.13), Rp @ v3(0, 0.1, 1.0), 0.07, 0.026, m["gold"], n=5, segs=10)
     # tabard: cobalt front + back panels hanging from the belt (delayed sway), gold hem
     for sgn, lagk in ((1, 0.0), (-1, 1.2)):
         rows, cols = 8, 6
@@ -371,30 +391,36 @@ def build_revenant(anim, k, n):
             for c in range(cols):
                 u = c / (cols - 1) * 2 - 1
                 lag = math.sin(2 * PI * ex["ph"] * 2 - 1.2 * t + lagk) * 0.045 * t
-                G[r, c] = J["pel"] + Rp @ v3(u * (0.135 + 0.04 * t), -0.02 - 0.66 * t, sgn * (0.165 + 0.03 * t) + sgn * lag * 0 + lag * sgn)
+                G[r, c] = J["pel"] + Rp @ v3(u * (0.150 + 0.05 * t), -0.14 - 0.62 * t, sgn * (0.200 + 0.04 * t) + sgn * lag * 0 + lag * sgn)
         out.append(grid_mesh(G, m["cobalt"], uv=(1.5, 2), flip=(sgn < 0)))
         out += tube([G[-1, 0], G[-1, cols // 2] + v3(0, -0.005, 0), G[-1, -1]], [0.01, 0.01, 0.01], m["gold"], segs=8, n=14, uv=(1, 4), round_ends=True)
     out += revenant_cape(J, m, ex["ph"], ex["cape_amp"])
-    # great helm: cylindrical skull, sloped face plate, cross slit (frost-lit), tall crest
+    # great helm: lathe-turned bascinet skull (continuous profile), swept visor snout, glowing cross slit, brow + neck bands
     hd, Rh = J["head"], J["Rh"]
-    out += ell(hd + Rh @ v3(0, 0.0, 0.0), (0.142, 0.178, 0.155), m["silver"], R=Rh, e=(0.55, 0.9), uv=(2, 2))
-    out += blk(hd + Rh @ v3(0, 0.0, 0.098), (0.12, 0.142, 0.06), m["silver"], R=Rh, r=0.5)
-    out += blk(hd + Rh @ v3(0, 0.03, 0.158), (0.095, 0.011, 0.014), m["eye_c"], R=Rh, r=0.5)
-    out += blk(hd + Rh @ v3(0, 0.0, 0.158), (0.011, 0.062, 0.014), m["eye_c"], R=Rh, r=0.5)
-    out += ring_mesh(hd + Rh @ v3(0, 0.14, 0), 0.125, 0.014, m["gold"], normal=Rh @ v3(0, 1, 0), segs=24, tseg=8)
+    prof = [(0.118, -0.175), (0.150, -0.150), (0.172, -0.085), (0.178, 0.000), (0.170, 0.075), (0.148, 0.140), (0.108, 0.196), (0.050, 0.232), (0.0, 0.242)]
+    skull = lathe(prof, m["silver"], segs=40, uv=(2, 1))
+    out += place(skull, M4(hd, Rh @ np.diag([0.92, 1.0, 1.10])))
+    out += ell(hd + Rh @ v3(0, -0.035, 0.115), (0.118, 0.140, 0.085), m["silver"], R=Rh, e=(0.72, 0.85), nu=30, nv=18, uv=(2, 2))
+    out += ell(hd + Rh @ v3(0, 0.080, 0.122), (0.124, 0.050, 0.075), m["silver"], R=Rh @ rot3(-0.25, 0, 0), e=(0.7, 0.8), nu=26, nv=12)       # brow ridge
+    out += blk(hd + Rh @ v3(0, 0.030, 0.178), (0.098, 0.012, 0.016), m["eye_c"], R=Rh, r=0.5)
+    out += blk(hd + Rh @ v3(0, -0.005, 0.190), (0.012, 0.070, 0.016), m["eye_c"], R=Rh, r=0.5)
+    for i in range(3):
+        out += blk(hd + Rh @ v3(0.045 * (i - 1), -0.085, 0.188 - 0.004 * abs(i - 1)), (0.007, 0.034, 0.010), m["under_k"], R=Rh, r=0.5)
+    out += ring_mesh(hd + Rh @ v3(0, 0.125, 0), 0.150, 0.016, m["gold"], normal=Rh @ v3(0, 1, 0), segs=28, tseg=8)
+    out += ring_mesh(hd + Rh @ v3(0, -0.150, 0), 0.134, 0.015, m["gold"], normal=Rh @ v3(0, 1, 0), segs=28, tseg=8)
     ph = ex["ph"]
     crest = [hd + Rh @ v3(0, 0.15, 0.09), hd + Rh @ v3(0, 0.27, 0.0), hd + Rh @ v3(0, 0.31 - 0.03 * math.sin(2 * PI * ph * 2), -0.12), hd + Rh @ v3(0, 0.17, -0.25 - 0.03 * math.sin(2 * PI * ph * 2 - 1))]
     out += tube(crest, [0.014, 0.024, 0.027, 0.014], m["cobalt"], segs=10, n=24, uv=(1, 2))
     for s_ in (1, -1):   # swept steel horns (design #5: horned warhelm)
-        out += horn(hd + Rh @ v3(s_ * 0.13, 0.07, 0.0), Rh @ v3(s_ * 1.0, 0.10, 0.12), 0.27, 0.068, m["steel"], bend=tuple(Rh @ v3(s_ * -0.35, 1.0, 0.25)), curl=0.62, n=9)
-        out += ring_mesh(hd + Rh @ v3(s_ * 0.15, 0.072, 0.01), 0.066, 0.016, m["gold"], normal=Rh @ v3(s_ * 1.0, 0.10, 0.12), segs=18, tseg=8)
+        out += horn(hd + Rh @ v3(s_ * 0.15, 0.07, 0.0), Rh @ v3(s_ * 1.0, 0.10, 0.12), 0.30, 0.074, m["steel"], bend=tuple(Rh @ v3(s_ * -0.35, 1.0, 0.25)), curl=0.62, n=9)
+        out += ring_mesh(hd + Rh @ v3(s_ * 0.17, 0.072, 0.01), 0.072, 0.016, m["gold"], normal=Rh @ v3(s_ * 1.0, 0.10, 0.12), segs=18, tseg=8)
     # arms: shield + sword
     if ex["shield"]:
         c = lerp(J["elL"], J["wrL"], 0.45) + Rc @ v3(0.07, 0.04, 0.05)
         out += shield_meshes(c, Rc @ rot3(-0.1, 0.45, 0.0), m)
     wrR = J["wrR"]; fR = nz(wrR - J["elR"]); wl = J["wrL"]
-    out += hand(wrR, fR, Rc @ v3(1, 0, 0), m["skin_k"], size=1.0, curl=1.25)
-    out += hand(wl, nz(wl - J["elL"]), Rc @ v3(1, 0, 0), m["skin_k"], size=1.0, curl=1.0)
+    out += hand(wrR, fR, Rc @ v3(1, 0, 0), m["skin_k"], size=1.35, curl=1.25)
+    out += hand(wl, nz(wl - J["elL"]), Rc @ v3(1, 0, 0), m["skin_k"], size=1.35, curl=1.0)
     if ex["sword"]:
         bd = nz(v3(*ex["hold"]["R"]))
         out += sword_meshes(wrR + fR * 0.10, bd, Rc @ v3(1, 0, 0), m)

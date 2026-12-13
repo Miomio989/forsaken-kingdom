@@ -145,7 +145,7 @@ def build_cantor(anim, k, n):
     eye_s = 1.0 if anim != "death" else max(0.0, 1.0 - 1.6 * d)
     for s_ in (1, -1):
         if eye_s > 0.05:
-            out += ell(hc + Rh @ v3(s_ * 0.045, 0.03, 0.14), (0.020 * eye_s, 0.011 * eye_s, 0.01), m["eye"], R=Rh, nu=12, nv=8)
+            out += ell(hc + Rh @ v3(s_ * 0.045, 0.03, 0.14), (0.030 * eye_s, 0.017 * eye_s, 0.012), m["eye"], R=Rh, nu=12, nv=8)
     out += ell(hc + Rh @ v3(0, -0.075, 0.138), (0.028, 0.045, 0.012), m["bone"], R=Rh, nu=12, nv=8)   # hint of a skull jaw in the dark
     halo_c = hc + v3(0, 0.02, -0.20)
     if anim != "death" or d < 0.5:
