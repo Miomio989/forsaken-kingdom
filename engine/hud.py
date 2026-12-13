@@ -30,7 +30,7 @@ class ExplorationHUD:
 
     def _load_ui_assets(self, d: str):
         for key in ("ui_zone_plaque", "ui_telemetry_bar", "ui_controls_strip",
-                    "ui_minimap_frame", "ui_toast_banner", "ui_crosshair"):
+                    "ui_minimap_frame", "ui_toast_banner", "ui_crosshair", "ui_vitality_frame"):
             p = os.path.join(d, f"{key}.png")
             if os.path.exists(p):
                 try:
@@ -42,6 +42,36 @@ class ExplorationHUD:
         self.width = max(1, width)
         self.height = max(1, height)
         self.surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+
+    hurt = 0.0
+    hit = 0.0
+
+    def _draw_vitality(self, player):
+        """Gothic vitality gauge: crimson liquid behind the pre-rendered ornate frame (assets/ui/ui_vitality_frame.png)."""
+        hp = max(0.0, min(100.0, getattr(player, "health", 100.0))) / 100.0
+        fr = self.ui.get("ui_vitality_frame")
+        if self.hurt > 0.0:
+            a = int(min(120, self.hurt * 260))
+            v = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+            for i in range(10):
+                pygame.draw.rect(v, (150, 8, 12, int(a * (1 - i / 10) * 0.55)), (i * 6, i * 6, self.width - i * 12, self.height - i * 12), width=6)
+            self.surface.blit(v, (0, 0))
+        if fr is None:
+            return
+        x, y = 18, self.height - fr.get_height() - 16
+        fw, fh = fr.get_size()
+        wx0, wy0, wx1, wy1 = int(fw * 0.115), int(fh * 0.30), int(fw * 0.955), int(fh * 0.70)
+        bar = pygame.Rect(x + wx0, y + wy0, int((wx1 - wx0) * hp), wy1 - wy0)
+        pygame.draw.rect(self.surface, (24, 6, 8, 235), (x + wx0, y + wy0, wx1 - wx0, wy1 - wy0))
+        if bar.width > 0:
+            col = (176, 22, 30) if hp > 0.3 else (226, 60, 22)
+            pygame.draw.rect(self.surface, col + (245,), bar)
+            pygame.draw.rect(self.surface, (255, 120, 96, 120), (bar.x, bar.y, bar.width, max(2, bar.height // 3)))
+        self.surface.blit(fr, (x, y))
+        if self.hit > 0.0:
+            cx, cy = self.width // 2, self.height // 2
+            for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+                pygame.draw.line(self.surface, (255, 232, 150, 235), (cx + dx * 8, cy + dy * 8), (cx + dx * 16, cy + dy * 16), 3)
 
     def toast(self, msg: str, duration: float = 2.5):
         self.toast_text = msg
@@ -66,9 +96,10 @@ class ExplorationHUD:
             self.surface.fill(tint)
             if player.dead:
                 cx, cy = self.width // 2, self.height // 2
-                t1 = self.font_big.render("CLAIMED BY THE FORSAKEN CHASM", True, (245, 192, 112))
+                title_txt = "SLAIN BY THE FORSAKEN" if getattr(player, "slain", False) else "CLAIMED BY THE FORSAKEN CHASM"
+                t1 = self.font_big.render(title_txt, True, (245, 192, 112))
                 t2 = self.font_sub.render("Press [R] or [SPACE] to return to the Citadel Inner Yard...", True, (220, 212, 205))
-                self.surface.blit(self.font_big.render("CLAIMED BY THE FORSAKEN CHASM", True, (18, 6, 8)), (cx - t1.get_width() // 2 + 2, cy - 34))
+                self.surface.blit(self.font_big.render(title_txt, True, (18, 6, 8)), (cx - t1.get_width() // 2 + 2, cy - 34))
                 self.surface.blit(t1, (cx - t1.get_width() // 2, cy - 36))
                 self.surface.blit(t2, (cx - t2.get_width() // 2, cy + 20))
                 return self.surface
@@ -152,6 +183,7 @@ class ExplorationHUD:
                 pygame.draw.rect(self.surface, (20, 18, 28, 215), tbox, border_radius=5)
                 self.surface.blit(tt, (tbox.x + 14, tbox.y + 7))
 
+        self._draw_vitality(player)
         # Sculpted Gothic Architectural Minimap Overlay [M] / [TAB]
         if self.show_minimap:
             if "ui_minimap_frame" in self.ui:

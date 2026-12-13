@@ -114,6 +114,7 @@ class WorldRenderer:
         self.loc: dict[str, int] = {}
         self.clock = LT.LightClock()
         self.dyn = LT.DynamicLights()
+        self.enemy_mgr = None; self.enemy_tex: dict = {}; self.enemy_fx: dict = {}
         self.field: LT.LightField | None = None
         self.weapon_tex: dict[str, int] = {}
         self.weapon_meta: dict[str, dict] = {}
@@ -415,6 +416,7 @@ class WorldRenderer:
 
         # 3. lit billboard props
         self._draw_props(player, eye, fwd, w)
+        self._draw_enemies(player, eye, fwd, w)
         self._update_weapon_light(player, eye)
 
     # ------------------------------------------------------------------------------------------ light sampling
@@ -448,6 +450,107 @@ class WorldRenderer:
         except Exception:
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
         return tid
+
+    # ------------------------------------------------------------------------------------------ enemies
+    def set_enemies(self, mgr):
+        self.enemy_mgr = mgr
+        jp = os.path.join(self.sprite_dir, "fx", "enemy_fx.json") if self.sprite_dir else ""
+        if jp and os.path.exists(jp):
+            with open(jp, "r", encoding="utf-8") as f:
+                self.enemy_fx = json.load(f)
+
+    def _tex_scaled(self, path: str, scale: float = 1.0) -> int:
+        tid = self.enemy_tex.get(path)
+        if tid is None:
+            im = Image.open(path).convert("RGBA")
+            if scale < 1.0:
+                im = im.resize((max(1, int(im.width * scale)), max(1, int(im.height * scale))), Image.LANCZOS)
+            raw = im.tobytes("raw", "RGBA", 0, 1)
+            tid = glGenTextures(1)
+            glBindTexture(GL_TEXTURE_2D, tid)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, im.width, im.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, raw)
+            try:
+                glGenerateMipmap(GL_TEXTURE_2D)
+            except Exception:
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+            self.enemy_tex[path] = tid
+        return tid
+
+    def _draw_enemies(self, player, eye, fwd, w):
+        mgr = self.enemy_mgr
+        if mgr is None or not self.sprite_dir:
+            return
+        from engine.enemies import PROJ
+        ex, ey, ez = (float(eye[0]), float(eye[1]), float(eye[2]))
+        rx, rz = math.cos(player.yaw), math.sin(player.yaw)
+        fx_, fz_ = float(fwd[0]), float(fwd[2])
+        vis = []
+        for e in mgr.enemies:
+            dx, dz = e.x - ex, e.z - ez
+            d2 = dx * dx + dz * dz
+            if d2 > 90.0 * 90.0 or dx * fx_ + dz * fz_ < -2.5:
+                continue
+            vis.append((d2, 0, e))
+        for pr in mgr.projectiles:
+            dx, dz = float(pr.p[0]) - ex, float(pr.p[2]) - ez
+            vis.append((dx * dx + dz * dz, 1, pr))
+        vis.sort(key=lambda a: -a[0])
+        glMatrixMode(GL_MODELVIEW)
+        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glEnable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0.02)
+        glDisable(GL_CULL_FACE); glDepthMask(GL_FALSE)
+        for d2, kind, o in vis:
+            if kind == 0:
+                e = o; m = e.m
+                fn, row, col, rows, cols = mgr.sprite_rect(e, ex, ez)
+                tex = self._tex_scaled(os.path.join(self.sprite_dir, "enemies", fn), 0.7)
+                glBindTexture(GL_TEXTURE_2D, tex)
+                ppm = m["ppm"]; wd = m["frame_w"] / ppm; hh = m["frame_h"] / ppm
+                top = e.y + m["ref_px"] / ppm; bot = top - hh
+                u0, u1 = col / cols, (col + 1) / cols
+                v0, v1 = 1.0 - (row + 1) / rows, 1.0 - row / rows
+                e.light_t -= 0.016
+                if e.ch is None or e.light_t <= 0.0:
+                    e.ch = self.field.channels_at(np.array([e.x, e.y + 1.1, e.z], np.float32)); e.light_t = 0.2
+                lc = LT.mix_vertices(e.ch[:, None, :], w)[0]
+                if self.dyn.items:
+                    lc = lc + self.dyn.total_at(np.array([[e.x, e.y + 1.1, e.z]], np.float32))[0]
+                lc = np.maximum(LT.tonemap(lc), 0.30) * 1.18
+                hf = e.hurt_flash * 3.0
+                glColor3f(min(1.4, float(lc[0]) + hf), float(lc[1]) * (1 - 0.4 * hf), float(lc[2]) * (1 - 0.4 * hf))
+                hx, hz = rx * wd * 0.5, rz * wd * 0.5
+                glBegin(GL_QUADS)
+                glTexCoord2f(u0, v0); glVertex3f(e.x - hx, bot, e.z - hz)
+                glTexCoord2f(u1, v0); glVertex3f(e.x + hx, bot, e.z + hz)
+                glTexCoord2f(u1, v1); glVertex3f(e.x + hx, top, e.z + hz)
+                glTexCoord2f(u0, v1); glVertex3f(e.x - hx, top, e.z - hz)
+                glEnd()
+            else:
+                pr = o; fm = self.enemy_fx.get(pr.kind)
+                if not fm:
+                    continue
+                P = PROJ[pr.kind]
+                if pr.hit_t >= 0.0:
+                    fn, n = fm["hit_file"], fm["hit_frames"]; fr = min(n - 1, int(pr.hit_t * 18)); sz = P["size"] * 1.6
+                else:
+                    fn, n = fm["file"], fm["frames"]; fr = int(pr.age * 16) % n; sz = P["size"]
+                glBindTexture(GL_TEXTURE_2D, self._tex_scaled(os.path.join(self.sprite_dir, "fx", fn)))
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE if P["add"] else GL_ONE_MINUS_SRC_ALPHA)
+                glColor3f(1.0, 1.0, 1.0)
+                x, y, z = float(pr.p[0]), float(pr.p[1]), float(pr.p[2])
+                hx, hz = rx * sz * 0.5, rz * sz * 0.5; hy = sz * 0.5
+                u0, u1 = fr / n, (fr + 1) / n
+                glBegin(GL_QUADS)
+                glTexCoord2f(u0, 0.0); glVertex3f(x - hx, y - hy, z - hz)
+                glTexCoord2f(u1, 0.0); glVertex3f(x + hx, y - hy, z + hz)
+                glTexCoord2f(u1, 1.0); glVertex3f(x + hx, y + hy, z + hz)
+                glTexCoord2f(u0, 1.0); glVertex3f(x - hx, y + hy, z - hz)
+                glEnd()
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glDepthMask(GL_TRUE); glDisable(GL_ALPHA_TEST); glEnable(GL_CULL_FACE); glDisable(GL_BLEND)
+        glColor3f(1.0, 1.0, 1.0)
 
     def _init_props(self):
         if not self.sprite_dir:

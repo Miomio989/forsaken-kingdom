@@ -17,7 +17,7 @@ DATA_PATH = os.path.join(ROOT, "data", "level_01.json")
 TEX_DIR = os.path.join(ROOT, "assets", "textures")
 SPR_DIR = os.path.join(ROOT, "assets", "sprites")
 PREV_DIR = os.path.join(ROOT, "visual-preview")
-VERSION = "v0.00.00.00.4"
+VERSION = "v0.00.00.00.5"
 
 from engine.physics import PhysicsWorld
 
@@ -119,6 +119,7 @@ def run_headless_verify() -> int:
     return 0
 
 
+WEAPON_DMG = {"staff": (34.0, 8.0, True), "wand": (13.0, 48.0, False), "crossbow": (62.0, 64.0, True)}   # damage, range (m), piercing
 FLASH_COLOR = {"staff": (0.35, 0.65, 1.0), "wand": (1.0, 0.62, 0.2), "crossbow": (0.3, 1.0, 0.45)}
 
 
@@ -151,6 +152,7 @@ def np_fwd(player):
 
 def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
     import pygame
+    import numpy as np
     from pygame.locals import DOUBLEBUF, OPENGL, RESIZABLE, FULLSCREEN
     from engine.renderer import WorldRenderer
     from engine.hud import ExplorationHUD
@@ -171,6 +173,10 @@ def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
 
     renderer = WorldRenderer(level, TEX_DIR, width, height, sprite_dir=SPR_DIR, data_dir=os.path.join(ROOT, "data"))
     renderer.init_gl()
+    from engine.enemies import EnemyManager, PROJ
+    enemies = EnemyManager(level, SPR_DIR)
+    renderer.set_enemies(enemies)
+    hurt_t = 0.0; hit_t = 0.0
     hud = ExplorationHUD(width, height, level)
     weapons = WeaponView(os.path.join(SPR_DIR, "weapons"))
     hud.weapons = None                    # weapons are drawn by the renderer (GL quads, sector-light shaded)
@@ -257,12 +263,28 @@ def run_game(width: int = 1366, height: int = 768, fullscreen: bool = False):
             fwd = side = 0.0
         world.step(player, dt, move_fwd=fwd, move_right=side, sprint=run)
         weapons.update(dt, fire and mouse_locked and not player.dead)
+        enemies.update(player, dt)
+        for ev in enemies.events:
+            if ev[0] == "impact":
+                renderer.dyn.flash(np.array(ev[1], np.float32), PROJ[ev[2]]["col"], radius=9.0, intensity=2.2, duration=0.4)
+            elif ev[0] == "shot":
+                renderer.dyn.flash(np.array(ev[1], np.float32), PROJ[ev[2]]["col"], radius=7.0, intensity=1.6, duration=0.25)
+            elif ev[0] == "hurt":
+                hurt_t = 0.45
+            elif ev[0] == "kill":
+                hud.toast(f"{enemies.meta[ev[2]]['title']} slain  ({enemies.kills})", 1.6)
+        enemies.events.clear()
+        hurt_t = max(0.0, hurt_t - dt); hit_t = max(0.0, hit_t - dt)
+        hud.hurt = hurt_t; hud.hit = hit_t
 
         # weapon fire -> dynamic lights (muzzle flash on the walls around the player + delayed bolt impact flash)
         fire_age += dt
         if weapons.fire_count != last_fire:
             last_fire = weapons.fire_count; fire_age = 0.0
             fire_light(renderer, player, weapons.current, level["colliders"], LT)
+            dmg, rng_, pierce = WEAPON_DMG[weapons.current]
+            if enemies.shoot(np_eye(player), np_fwd(player), dmg, rng_, pierce):
+                hit_t = 0.18
 
         renderer.render_world(player, dt)
         placement = weapons.placement(width, height, player.bob_units) if not player.dead else None

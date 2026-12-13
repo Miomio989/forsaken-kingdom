@@ -38,6 +38,8 @@ class PlayerState:
     tic_acc: float = 0.0
     tics: int = 0
     bob_units: float = 0.0
+    health: float = 100.0
+    slain: bool = False
 
 
 class PhysicsWorld:
@@ -108,6 +110,8 @@ class PhysicsWorld:
         player.dead = False
         player.death_timer = 0.0
         player.chasm_fade = 0.0
+        player.health = 100.0
+        player.slain = False
         player.eye_offset = self.STAND_EYE
         self.update_zone(player)
 

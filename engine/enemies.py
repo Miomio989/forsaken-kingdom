@@ -123,7 +123,7 @@ class EnemyManager:
         player.health = getattr(player, "health", 100.0) - amount
         self.events.append(("hurt", amount, src))
         if player.health <= 0:
-            player.health = 0.0; player.dead = True; player.death_timer = 0.0
+            player.health = 0.0; player.dead = True; player.slain = True; player.death_timer = 0.0
 
     # ------------------------------------------------------------------ update
     def update(self, player, dt: float):

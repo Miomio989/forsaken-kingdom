@@ -1345,6 +1345,8 @@ def main():
     LD.chasm_monoliths(lb)
     LD.place_props(lb)
     lb.bake_lighting_and_export(os.path.join(DATA_DIR, "level_01.json"))
+    from engine import enemy_spawns as ES
+    print("enemies placed:", ES.inject(os.path.join(DATA_DIR, "level_01.json")))
     lb.render_blueprint(os.path.join(PREV_DIR, "04_level_blueprint.png"))
 
 
