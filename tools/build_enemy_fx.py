@@ -104,10 +104,59 @@ def axe(frame, n=8, hit=None):
     return np.asarray(to_image(add_light(pm, bloom_layer(g, 0.9, 0.7))))
 
 
-def make_fx():
+def afrit_fire(t, hit=None, S=S):
+    """molten basalt fireball: white-hot core, two counter-leaning flame tongues, shed cinders"""
+    h = w = S; c = S / 2
+    L = np.zeros((h, w, 3), np.float32)
+    if hit is None:
+        L += fx.glow_disc(h, w, c, c, 56, (0.85, 0.20, 0.04), 0.75)
+        L += fx.flame(h, w, c, c + 12, 44, 76, t=t * 4, seed=int(t * 8) + 2, intensity=1.9, lean=0.55)
+        L += fx.flame(h, w, c, c + 10, 30, 56, t=t * 6, seed=int(t * 8) + 13, intensity=1.5, lean=-0.45)
+        L += fx.glow_disc(h, w, c, c, 24, (1.0, 0.58, 0.14), 1.9)
+        L += fx.glow_disc(h, w, c, c, 11, (1.0, 0.96, 0.72), 2.8)
+        L += fx.ring(h, w, c, c, 30 + 3 * math.sin(t * 6.28), 1.6, (1.0, 0.5, 0.12), 0.7)
+        L += fx.sparks(h, w, (c, c), 10, 1.0, (8, 30), (math.cos(t * 6), math.sin(t * 6)), (1.0, 0.6, 0.15), seed=int(t * 8) + 5, i=1.4, cone=3.0)
+    else:
+        e = hit / 6.0
+        L += fx.glow_disc(h, w, c, c + 10, 34 + 46 * e, (1.0, 0.45, 0.08), 1.5 * (1 - e) + 0.1)
+        for j, dx in enumerate((-26, 0, 26)):
+            L += fx.flame(h, w, c + dx * (0.4 + e), c + 36, 26 + 10 * e, (46 + 36 * e) * (1 - 0.4 * e), t=e * 3 + j, seed=40 + j, intensity=1.8 * (1 - e) + 0.2, lean=0.3 * (j - 1))
+        L += fx.ring(h, w, c, c + 10, 14 + 66 * e, 3.2 * (1 - e) + 1, (1.0, 0.7, 0.3), 1.2 * (1 - e))
+        L += fx.sparks(h, w, (c, c + 8), 18, 1.4, (10, 44), (0, -1), (1.0, 0.65, 0.2), seed=hit + 3, i=1.5, cone=2.4)
+    return tone(L)
+
+
+def wyvern_fire(t, hit=None, S=S):
+    """dragon-fire gout: elongated streak of overlapping flame bodies, hot head, tapering tail of cinders"""
+    h = w = S; c = S / 2
+    L = np.zeros((h, w, 3), np.float32)
+    if hit is None:
+        rg = np.random.RandomState(int(t * 8) + 4)
+        for j in range(9):
+            u = j / 8.0; x = c + 40 - 80 * u + rg.normal(0, 2); y = c + rg.normal(0, 4) * (0.5 + u) - 8 * u
+            col = (1.0, 0.9, 0.5) if u < 0.2 else (1.0, 0.55, 0.14) if u < 0.6 else (0.85, 0.25, 0.06)
+            L += fx.glow_disc(h, w, x, y, 10 + 20 * u, col, 1.5 * (1.2 - u))
+        L += fx.flame(h, w, c - 14, c + 20, 40, 64, t=t * 5, seed=int(t * 8) + 21, intensity=1.5, lean=-0.95)
+        L += fx.flame(h, w, c + 6, c + 14, 26, 44, t=t * 7, seed=int(t * 8) + 31, intensity=1.3, lean=-0.7)
+        L += fx.glow_disc(h, w, c + 38, c, 13, (1.0, 0.97, 0.8), 2.6)
+        L += fx.sparks(h, w, (c + 20, c), 9, 0.6, (10, 40), (-1, 0), (1.0, 0.7, 0.25), seed=int(t * 8) + 6, i=1.3, cone=1.2)
+    else:
+        e = hit / 6.0
+        L += fx.glow_disc(h, w, c, c + 14, 30 + 52 * e, (1.0, 0.5, 0.1), 1.3 * (1 - e) + 0.1)
+        for j, dx in enumerate((-34, -12, 12, 34)):
+            L += fx.flame(h, w, c + dx * (0.5 + e), c + 40, 22 + 8 * e, (40 + 40 * e) * (1 - 0.35 * e), t=e * 3 + j * 0.7, seed=70 + j, intensity=1.7 * (1 - e) + 0.2, lean=0.25 * (j - 1.5))
+        L += fx.ring(h, w, c, c + 14, 12 + 70 * e, 3.4 * (1 - e) + 1, (1.0, 0.72, 0.32), 1.1 * (1 - e))
+        L += fx.sparks(h, w, (c, c + 10), 20, 1.5, (10, 46), (0, -1), (1.0, 0.65, 0.2), seed=hit + 9, i=1.5, cone=2.6)
+    return tone(L)
+
+
+def make_fx(only=None):
     os.makedirs(FX_DIR, exist_ok=True)
-    meta = {}
-    for name, fn in (("cantor_orb", orb), ("ember_bolt", ember), ("naga_venom", venom), ("reaver_axe", None)):
+    jp = os.path.join(FX_DIR, "enemy_fx.json")
+    meta = json.load(open(jp)) if (only and os.path.exists(jp)) else {}
+    for name, fn in (("cantor_orb", orb), ("ember_bolt", ember), ("naga_venom", venom), ("reaver_axe", None), ("afrit_fireball", afrit_fire), ("wyvern_flame", wyvern_fire)):
+        if only and name not in only:
+            continue
         if fn is None:
             fl = [axe(i) for i in range(8)]; ht = [axe(0, hit=i) for i in range(6)]
         else:
@@ -215,7 +264,7 @@ def sheets():
     sh.save(os.path.join(ME.PREV, "24_enemy_animation_strips.png"), optimize=True)
     # 25: fx + UI
     fxm = json.load(open(os.path.join(FX_DIR, "enemy_fx.json")))
-    sh = Image.new("RGB", (160 * 14, 160 * 4 + 150), (24, 22, 34)); d = ImageDraw.Draw(sh)
+    sh = Image.new("RGB", (160 * 14, 160 * len(fxm) + 150), (24, 22, 34)); d = ImageDraw.Draw(sh)
     for r, (n, m_) in enumerate(fxm.items()):
         a = Image.open(os.path.join(FX_DIR, m_["file"])).convert("RGBA"); b = Image.open(os.path.join(FX_DIR, m_["hit_file"])).convert("RGBA")
         bg = Image.new("RGBA", (160 * 14, 160), (30, 26, 40, 255)); bg.alpha_composite(a, (0, 0)); bg.alpha_composite(b, (160 * 8, 0))
@@ -223,10 +272,13 @@ def sheets():
         d.text((6, r * 160 + 4), n, fill=(244, 214, 142))
     ui = Image.open(os.path.join(UI_DIR, "ui_vitality_frame.png")).convert("RGBA")
     pane = Image.new("RGBA", ui.size, (150, 18, 26, 255)); pane.alpha_composite(ui)
-    sh.paste(pane.convert("RGB"), (20, 160 * 4 + 40)); d.text((20, 160 * 4 + 14), "ui_vitality_frame.png (gauge shown at 100% over crimson fill)", fill=(244, 214, 142))
+    sh.paste(pane.convert("RGB"), (20, 160 * len(fxm) + 40)); d.text((20, 160 * len(fxm) + 14), "ui_vitality_frame.png (gauge shown at 100% over crimson fill)", fill=(244, 214, 142))
     sh.save(os.path.join(ME.PREV, "25_enemy_fx_and_ui.png"), optimize=True)
 
 
 if __name__ == "__main__":
-    make_fx(); make_vitality_frame(); sheets()
+    if len(sys.argv) > 1 and sys.argv[1] == "fx":          # python tools/build_enemy_fx.py fx afrit_fireball wyvern_flame
+        make_fx(sys.argv[2:] or None)
+    else:
+        make_fx(); make_vitality_frame(); sheets()
     print("done")

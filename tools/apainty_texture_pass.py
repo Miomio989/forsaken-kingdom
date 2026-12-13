@@ -37,6 +37,23 @@ RECIPES = {
     "wall_wood_planks":       dict(fam="wood", grime="#1c1008", dust="#c8a070", chip="#f0c890", seed=19, moss=0.0, cracks=8, glaze=("#e89050", "#405070")),
     "flat_wood_planks":       dict(fam="wood", grime="#1c1008", dust="#c8a070", chip="#f0c890", seed=20, moss=0.0, cracks=8, glaze=("#e89050", "#405070")),
     "wall_iron_rivets":       dict(fam="iron", grime="#100e0e", dust="#6a7280", chip="#c8d0e0", seed=21, moss=0.0, cracks=3, glaze=("#c88858", "#304060")),
+    # ---- v0.00.00.00.5 [3/8]: second batch (reliefs, statuary, door, grate, floors) -----------------------------------------
+    "flat_sandstone_diamond": dict(fam="floor", grime="#3a2a1a", dust="#f0dfb0", chip="#fff0c8", seed=31, moss=0.0, cracks=5, glaze=("#ffc070", "#6070a0")),
+    "flat_moss_stone":        dict(fam="floor", grime="#1c2314", dust="#b8c09a", chip="#d8e0b0", seed=32, moss=1.0, cracks=6, glaze=("#c8b060", "#305070")),
+    "flat_green_marble":      dict(fam="floor", grime="#101c16", dust="#c8e0d0", chip="#e8fff0", seed=33, moss=0.0, cracks=4, glaze=("#e0c080", "#306068")),
+    "flat_trident_tile":      dict(fam="floor", grime="#14161c", dust="#98a0b0", chip="#d0d8e8", seed=34, moss=0.0, cracks=5, glaze=("#c08850", "#304878")),
+    "flat_obsidian_panel":    dict(fam="floor", grime="#08080c", dust="#7a7090", chip="#b8b0d0", seed=35, moss=0.0, cracks=4, glaze=("#a06070", "#303a70")),
+    "flat_iron_grate":        dict(fam="iron", grime="#100e0e", dust="#6a7280", chip="#c8d0e0", seed=36, moss=0.0, cracks=2, glaze=("#c88858", "#304060")),
+    "wall_iron_portcullis":   dict(fam="iron", grime="#0e0c0c", dust="#6a7280", chip="#c8d0e0", seed=37, moss=0.0, cracks=2, glaze=("#c88858", "#304060")),
+    "wall_iron_trident":      dict(fam="iron", grime="#100e0e", dust="#6a7280", chip="#c8d0e0", seed=38, moss=0.0, cracks=3, glaze=("#c88858", "#304060")),
+    "wall_wood_door":         dict(fam="wood", grime="#1c1008", dust="#c8a070", chip="#f0c890", seed=39, moss=0.0, cracks=6, glaze=("#e89050", "#405070")),
+    "wall_celtic_knot_wood":  dict(fam="wood", grime="#1c1008", dust="#c8a070", chip="#f0c890", seed=40, moss=0.0, cracks=4, glaze=("#e89050", "#405070")),
+    "wall_green_temple":      dict(fam="stone", grime="#101c16", dust="#b8d0c0", chip="#e0f0e0", seed=41, moss=0.35, cracks=5, glaze=("#d0c070", "#306068")),
+    "wall_demon_relief":      dict(fam="stone", grime="#1a1210", dust="#c8b8a8", chip="#f0e0d0", seed=42, moss=0.0, cracks=5, glaze=("#e08850", "#404878")),
+    "wall_gargoyle_relief":   dict(fam="stone", grime="#171512", dust="#aab0b0", chip="#d8dcdc", seed=43, moss=0.3, cracks=5, glaze=("#e0a060", "#405880")),
+    "wall_knights_relief":    dict(fam="stone", grime="#1a1612", dust="#c0b8a0", chip="#ece4c8", seed=44, moss=0.0, cracks=5, glaze=("#e0a060", "#405880")),
+    "wall_guardian_statue":   dict(fam="stone", grime="#1a1814", dust="#b8b8b0", chip="#e8e8e0", seed=45, moss=0.2, cracks=4, glaze=("#e0b070", "#405070")),
+    "wall_obsidian_skull":    dict(fam="stone", grime="#08080c", dust="#8a80a0", chip="#c0b8d8", seed=46, moss=0.0, cracks=4, glaze=("#b06070", "#303a70")),
 }
 
 

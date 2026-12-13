@@ -6,7 +6,8 @@ Doom-style actors driven by the baked 8-direction sprite sheets (assets/sprites/
   walkers   : Doom-style chase with box collision, ledge refusal and stair step-up
   floaters  : the Hollow Cantor keeps its casting range and drifts sideways
   fliers    : the Ember Gargoyle strafes around the player at hover height
-  projectiles: arcane orb, ember bolt, naga venom, spinning reaver axe (gravity) with ray-cast wall impacts
+  dormant   : the Basalt Afrit sleeps in a basalt cocoon (wake anim) until the player comes within 8.5 m or shoots it
+  projectiles: arcane orb, ember bolt, naga venom, spinning reaver axe (gravity), afrit fireball, wyvern flame fan with ray-cast wall impacts
 
 The manager is renderer-agnostic: `events` collects ('impact', pos, kind) / ('hurt', amount) for lights & HUD.
 """
@@ -21,8 +22,12 @@ PROJ = {   # speed m/s, gravity m/s^2, hit radius, light colour, visual size (m)
     "ember_bolt": dict(speed=15.0, grav=0.0, rad=0.5, col=(1.0, 0.45, 0.12), size=0.75, add=True),
     "naga_venom": dict(speed=12.5, grav=2.0, rad=0.5, col=(0.40, 1.0, 0.28), size=0.7, add=True),
     "reaver_axe": dict(speed=13.0, grav=3.2, rad=0.6, col=(0.9, 0.85, 0.7), size=0.95, add=False),
+    "afrit_fireball": dict(speed=13.0, grav=0.0, rad=0.65, col=(1.0, 0.42, 0.08), size=1.15, add=True),
+    "wyvern_flame": dict(speed=17.0, grav=0.6, rad=0.6, col=(1.0, 0.5, 0.12), size=0.95, add=True),
 }
 STATE_IDLE, STATE_CHASE, STATE_ATTACK, STATE_PAIN, STATE_DEAD = "idle", "chase", "attack", "pain", "dead"
+STATE_DORMANT, STATE_WAKE = "dormant", "wake"       # Basalt Afrit: sleeps inside its cocoon until the player is near or hurts it
+WAKE_FRAME_T = 0.14
 
 
 class Enemy:
@@ -31,6 +36,8 @@ class Enemy:
         self.x, self.y, self.z, self.yaw = x, y, z, yaw
         self.hp = float(meta["hp"]); self.state = STATE_IDLE
         self.anim = "walk"; self.frame = 0; self.t = 0.0
+        if meta.get("dormant"):
+            self.state = STATE_DORMANT; self.anim = "wake"
         self.cool = rnd.uniform(0.6, 2.0); self.sight_t = rnd.random() * 0.25; self.sees = False
         self.alert = False; self.fired = False; self.phase = rnd.random() * 8.0
         self.strafe = rnd.choice((-1.0, 1.0)); self.strafe_t = rnd.uniform(1.0, 3.0)
@@ -42,6 +49,8 @@ class Enemy:
 
     @property
     def y0(self):
+        if self.state in (STATE_DORMANT, STATE_WAKE):
+            return self.y
         return self.y + self.m.get("hover", 0.0) * (0.5 if self.m["kind"] == "flier" else 0.35 if self.m["kind"] == "floater" else 0.0)
 
 
@@ -110,11 +119,13 @@ class EnemyManager:
     def damage(self, e: Enemy, dmg: float):
         if e.dead:
             return
+        if e.state in (STATE_DORMANT, STATE_WAKE):
+            dmg *= 0.3                                   # the cocoon shell soaks most of the damage and cracks open
         e.hp -= dmg; e.alert = True; e.hurt_flash = 0.18
         if e.hp <= 0:
             e.state = STATE_DEAD; e.anim = "death"; e.t = 0.0; e.frame = 0; self.kills += 1
             self.events.append(("kill", (e.x, e.y + 1.0, e.z), e.kind))
-        elif self.rnd.random() < e.m["pain"] and e.state != STATE_ATTACK:
+        elif self.rnd.random() < e.m["pain"] and e.state not in (STATE_ATTACK, STATE_DORMANT, STATE_WAKE):
             e.state = STATE_PAIN; e.anim = "pain"; e.t = 0.0; e.frame = 0
 
     def _hurt_player(self, player, amount, src=None):
@@ -137,6 +148,18 @@ class EnemyManager:
                 continue
             dx, dz = player.x - e.x, player.z - e.z
             dist = math.hypot(dx, dz)
+            if e.state in (STATE_DORMANT, STATE_WAKE):
+                e.t += dt
+                if e.state == STATE_DORMANT:
+                    e.frame = 0
+                    if (dist < 8.5 and not player.dead and abs(player.y - e.y) < 4.0) or e.alert:
+                        e.state = STATE_WAKE; e.t = 0.0; self.events.append(("wake", (e.x, e.y + 0.8, e.z), e.kind))
+                else:
+                    nfr = self.meta_frames(e, "wake")
+                    e.frame = min(nfr - 1, int(e.t / WAKE_FRAME_T))
+                    if e.t > WAKE_FRAME_T * nfr + 0.15:
+                        e.state = STATE_CHASE; e.anim = "walk"; e.alert = True; e.t = 0.0; e.cool = 0.6
+                continue
             e.sight_t -= dt
             if e.sight_t <= 0.0:
                 e.sight_t = 0.25
@@ -236,10 +259,15 @@ class EnemyManager:
             origin = np.array([e.x, e.y0 + m["eye"] * (0.8 if m["kind"] != "walker" else 0.85), e.z]) + np.array([math.sin(e.yaw), 0.0, -math.cos(e.yaw)]) * 0.6
             tgt = pe.astype(np.float64) + np.array([0.0, -0.25, 0.0])
             P = PROJ[m["proj"]]
-            d = tgt - origin; L = np.linalg.norm(d) + 1e-6
-            vel = d / L * P["speed"]
-            vel[1] += 0.5 * P["grav"] * (L / P["speed"])          # lob so the arc lands on the target
-            self.projectiles.append(Projectile(m["proj"], origin, vel, dmg, m["proj"]))
+            nb = int(m.get("burst", 1))
+            for bi in range(nb):                                   # fan of projectiles (Death Wyvern breath = 3-flame spread)
+                ang = (bi - (nb - 1) / 2.0) * 0.17
+                d = tgt - origin; L = np.linalg.norm(d) + 1e-6
+                ca, sa = math.cos(ang), math.sin(ang)
+                d = np.array([d[0] * ca - d[2] * sa, d[1] + (0.0 if nb == 1 else 0.05 * (bi - 1) * L * 0.2), d[0] * sa + d[2] * ca])
+                vel = d / (np.linalg.norm(d) + 1e-6) * P["speed"]
+                vel[1] += 0.5 * P["grav"] * (L / P["speed"])          # lob so the arc lands on the target
+                self.projectiles.append(Projectile(m["proj"], origin, vel, dmg * (0.8 if nb > 1 else 1.0), m["proj"]))
             self.events.append(("shot", tuple(origin), m["proj"]))
 
     def _update_projectiles(self, player, dt):

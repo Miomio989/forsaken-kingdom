@@ -177,7 +177,7 @@ def build_cantor(anim, k, n):
 
 
 # =========================================================================================== EMBER GARGOYLE
-def wing_parts(side, ph, spread, m, lagk=1.0, fold=0.0, S=None, H=None):
+def wing_parts(side, ph, spread, m, lagk=1.0, fold=0.0, S=None, H=None, tips=None, bone_k=1.0):
     """Return meshes of one wing (bones + scalloped membranes) in body-local space."""
     S = v3(side * 0.17, 0.30, -0.05) if S is None else S
     H = v3(side * 0.10, -0.20, -0.12) if H is None else H
@@ -203,6 +203,8 @@ def wing_parts(side, ph, spread, m, lagk=1.0, fold=0.0, S=None, H=None):
         tip = Wr + fd * ln - nrm * 0.22 * ln * vel * lagk + (nrm * 0.10 * ln * fl3)
         ctrl = Wr + fd * ln * 0.5 - nrm * 0.10 * ln * vel * lagk
         paths.append(bez2(Wr, ctrl, tip, 10))
+    if tips is not None:
+        tips.extend(paths)
     body = np.linspace(Wr, H, 10)
     body += np.linspace(0, 1, 10)[:, None] * (-nrm * 0.06 * vel)
     cols = paths + [body]
@@ -223,11 +225,11 @@ def wing_parts(side, ph, spread, m, lagk=1.0, fold=0.0, S=None, H=None):
     G2 = np.stack([H + (lead - H) * (j / 5) for j in range(6)], 0)
     out.append(grid_mesh(G2, m["memb"], uv=(1, 1), flip=(side > 0)))
     # bones
-    out += tube([S, E], [0.040, 0.030], m["bonearm"], segs=10, n=10, uv=(1, 2))
-    out += tube([E, Wr], [0.030, 0.021], m["bonearm"], segs=10, n=10, uv=(1, 2))
-    out += sphere(E, 0.034, m["bonearm"], nu=12, nv=8); out += sphere(Wr, 0.030, m["bonearm"], nu=12, nv=8)
+    out += tube([S, E], [0.040 * bone_k, 0.030 * bone_k], m["bonearm"], segs=10, n=10, uv=(1, 2))
+    out += tube([E, Wr], [0.030 * bone_k, 0.021 * bone_k], m["bonearm"], segs=10, n=10, uv=(1, 2))
+    out += sphere(E, 0.034 * bone_k, m["bonearm"], nu=12, nv=8); out += sphere(Wr, 0.030 * bone_k, m["bonearm"], nu=12, nv=8)
     for p in paths:
-        out += tube(p[::2] if len(p[::2]) >= 3 else p, np.linspace(0.016, 0.004, len(p[::2])), m["bonearm"], segs=7, n=16, uv=(1, 2))
+        out += tube(p[::2] if len(p[::2]) >= 3 else p, np.linspace(0.016, 0.004, len(p[::2])) * bone_k, m["bonearm"], segs=7, n=16, uv=(1, 2))
     out += horn(Wr, nz(d2 * 0.6 + v3(0, 0.5, 0.7)), 0.12, 0.016, m["claw"], n=4, segs=7)
     return out
 

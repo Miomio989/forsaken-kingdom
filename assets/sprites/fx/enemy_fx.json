@@ -26,5 +26,19 @@
   "size": 160,
   "hit_file": "fx_enemy_reaver_axe_hit.png",
   "hit_frames": 6
+ },
+ "afrit_fireball": {
+  "file": "fx_enemy_afrit_fireball.png",
+  "frames": 8,
+  "size": 160,
+  "hit_file": "fx_enemy_afrit_fireball_hit.png",
+  "hit_frames": 6
+ },
+ "wyvern_flame": {
+  "file": "fx_enemy_wyvern_flame.png",
+  "frames": 8,
+  "size": 160,
+  "hit_file": "fx_enemy_wyvern_flame_hit.png",
+  "hit_frames": 6
  }
 }

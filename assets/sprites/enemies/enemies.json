@@ -292,5 +292,76 @@
   "range": 12.0,
   "pain": 0.45,
   "eye": 1.55
+ },
+ "basalt_afrit": {
+  "title": "Basalt Afrit",
+  "ppm": 120,
+  "frame_w": 540,
+  "frame_h": 348,
+  "ref_px": 328.94,
+  "anims": {
+   "walk": {
+    "file": "basalt_afrit_walk.png",
+    "frames": 8,
+    "angles": 8,
+    "loop": true,
+    "fps": 9,
+    "layout": "grid"
+   },
+   "attack": {
+    "file": "basalt_afrit_attack.png",
+    "frames": 4,
+    "angles": 8,
+    "loop": false,
+    "fps": 7,
+    "layout": "grid"
+   },
+   "pain": {
+    "file": "basalt_afrit_pain.png",
+    "frames": 1,
+    "angles": 8,
+    "loop": false,
+    "fps": 1,
+    "layout": "grid"
+   },
+   "death": {
+    "file": "basalt_afrit_death.png",
+    "frames": 6,
+    "angles": 1,
+    "loop": false,
+    "fps": 8,
+    "layout": "strip"
+   },
+   "wake": {
+    "file": "basalt_afrit_wake.png",
+    "frames": 6,
+    "angles": 1,
+    "loop": false,
+    "fps": 7,
+    "layout": "strip"
+   }
+  },
+  "hp": 110,
+  "speed": 3.4,
+  "radius": 0.5,
+  "height": 1.9,
+  "kind": "flier",
+  "attack": "cast",
+  "proj": "afrit_fireball",
+  "dmg": [
+   10,
+   16
+  ],
+  "melee": [
+   9,
+   15
+  ],
+  "range": 17.0,
+  "pain": 0.5,
+  "eye": 1.5,
+  "hover": 0.9,
+  "dormant": true,
+  "burst": 1,
+  "ground_death": true
  }
 }
