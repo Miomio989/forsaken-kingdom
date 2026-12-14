@@ -114,7 +114,7 @@ class WorldRenderer:
         self.loc: dict[str, int] = {}
         self.clock = LT.LightClock()
         self.dyn = LT.DynamicLights()
-        self.enemy_mgr = None; self.enemy_tex: dict = {}; self.enemy_fx: dict = {}
+        self.enemy_mgr = None; self.enemy_tex: dict = {}; self.enemy_tiles: dict = {}; self.enemy_tex_bytes = 0; self.enemy_fx: dict = {}
         self.field: LT.LightField | None = None
         self.weapon_tex: dict[str, int] = {}
         self.weapon_meta: dict[str, dict] = {}
@@ -478,6 +478,42 @@ class WorldRenderer:
             self.enemy_tex[path] = tid
         return tid
 
+    ENEMY_TEX_BUDGET = 700 * 1024 * 1024          # VRAM budget for enemy frame tiles (least-recently-used sheets are evicted)
+
+    def _upload_rgba(self, im) -> int:
+        raw = im.tobytes("raw", "RGBA", 0, 1)
+        tid = glGenTextures(1)
+        glBindTexture(GL_TEXTURE_2D, tid)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, im.width, im.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, raw)
+        try:
+            glGenerateMipmap(GL_TEXTURE_2D)
+        except Exception:
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        return tid
+
+    def _enemy_tiles(self, path: str, rows: int, cols: int, scale: float = 0.7) -> dict:
+        """Sheets are sliced into one texture per frame (no 4096-px sheet limit, no frame bleeding) and cached LRU."""
+        ent = self.enemy_tiles.pop(path, None)
+        if ent is None:
+            im = Image.open(path).convert("RGBA")
+            fw, fh = im.width // cols, im.height // rows
+            tw, th = max(1, int(fw * scale)), max(1, int(fh * scale))
+            tiles = {}
+            for r in range(rows):
+                for c in range(cols):
+                    tile = im.crop((c * fw, r * fh, (c + 1) * fw, (r + 1) * fh))
+                    tiles[(r, c)] = self._upload_rgba(tile.resize((tw, th), Image.LANCZOS) if scale < 1.0 else tile)
+            im.close()
+            nbytes = rows * cols * tw * th * 4 * 4 // 3
+            ent = (tiles, nbytes); self.enemy_tex_bytes += nbytes
+            while self.enemy_tex_bytes > self.ENEMY_TEX_BUDGET and self.enemy_tiles:
+                old = next(iter(self.enemy_tiles)); tl, nb = self.enemy_tiles.pop(old)
+                glDeleteTextures(list(tl.values())); self.enemy_tex_bytes -= nb
+        self.enemy_tiles[path] = ent
+        return ent[0]
+
     def _draw_enemies(self, player, eye, fwd, w):
         mgr = self.enemy_mgr
         if mgr is None or not self.sprite_dir:
@@ -505,12 +541,11 @@ class WorldRenderer:
             if kind == 0:
                 e = o; m = e.m
                 fn, row, col, rows, cols = mgr.sprite_rect(e, ex, ez)
-                tex = self._tex_scaled(os.path.join(self.sprite_dir, "enemies", fn), 0.7)
+                tex = self._enemy_tiles(os.path.join(self.sprite_dir, "enemies", fn), rows, cols, 0.7)[(row, col)]
                 glBindTexture(GL_TEXTURE_2D, tex)
                 ppm = m["ppm"]; wd = m["frame_w"] / ppm; hh = m["frame_h"] / ppm
                 top = e.y + m["ref_px"] / ppm; bot = top - hh
-                u0, u1 = col / cols, (col + 1) / cols
-                v0, v1 = 1.0 - (row + 1) / rows, 1.0 - row / rows
+                u0, u1, v0, v1 = 0.0, 1.0, 0.0, 1.0
                 e.light_t -= 0.016
                 if e.ch is None or e.light_t <= 0.0:
                     e.ch = self.field.channels_at(np.array([e.x, e.y + 1.1, e.z], np.float32)); e.light_t = 0.2

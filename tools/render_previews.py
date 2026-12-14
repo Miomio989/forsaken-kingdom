@@ -361,11 +361,11 @@ def render_vista(level: dict, textures: dict, sky: np.ndarray,
         pl = Image.open(pl_p).convert("RGBA").resize((660, 56), Image.Resampling.LANCZOS)
         im_rgba.alpha_composite(pl, (12, 10))
         draw = ImageDraw.Draw(im_rgba, "RGBA")
-        draw.text((36, 30), f"FORSAKEN KINGDOM (v0.00.00.00.4) | {title}", fill=(246, 218, 146, 255))
+        draw.text((36, 30), f"FORSAKEN KINGDOM (v0.00.00.00.6) | {title}", fill=(246, 218, 146, 255))
     else:
         draw = ImageDraw.Draw(im_rgba, "RGBA")
         draw.rectangle([18, 16, 620, 56], fill=(12, 14, 22, 185), outline=(188, 144, 62, 220), width=2)
-        draw.text((32, 28), f"FORSAKEN KINGDOM (v0.00.00.00.4) | {title}", fill=(244, 214, 142, 255))
+        draw.text((32, 28), f"FORSAKEN KINGDOM (v0.00.00.00.6) | {title}", fill=(244, 214, 142, 255))
     im = im_rgba.convert("RGB")
     im.save(out_path, "PNG", optimize=True)
     print(f"Rendered {os.path.basename(out_path)} ({W}x{H}) in {time.time() - t0:.2f}s")

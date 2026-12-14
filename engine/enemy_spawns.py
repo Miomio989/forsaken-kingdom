@@ -9,18 +9,18 @@ SPR_DIR = os.path.join(ROOT, "assets", "sprites")
 QUOTAS = {
     "Citadel Inner Yard": [("iron_reaver", 1), ("cobalt_revenant", 1)],
     "Grand Cathedral of the Crimson Star": [("hollow_cantor", 2), ("cobalt_revenant", 2), ("ember_gargoyle", 1), ("basalt_afrit", 1)],
-    "Bastion of the Iron Trident": [("iron_reaver", 2)],
+    "Bastion of the Iron Trident": [("iron_reaver", 1), ("crimson_reaver", 1)],
     "Spire of the Weeping Gargoyle": [("ember_gargoyle", 2), ("death_wyvern", 1)],
     "Watchtower of Moss & Timber": [("chasm_naga", 1), ("cobalt_revenant", 1)],
     "Obsidian Obelisk Belfry": [("hollow_cantor", 1), ("ember_gargoyle", 1)],
     "Sanctum of the Azure Tide": [("chasm_naga", 3), ("hollow_cantor", 1)],
-    "Temple of the Molten Maw": [("iron_reaver", 2), ("ember_gargoyle", 1), ("basalt_afrit", 2), ("death_wyvern", 1)],
+    "Temple of the Molten Maw": [("iron_reaver", 1), ("crimson_reaver", 1), ("ember_gargoyle", 1), ("basalt_afrit", 2), ("death_wyvern", 1)],
     "Cloister of the Overgrown Vault": [("chasm_naga", 2), ("cobalt_revenant", 1)],
     "Vaulted Dungeon Corridors": [("iron_reaver", 1), ("cobalt_revenant", 2), ("basalt_afrit", 1)],
     "Crypt-Temple of the Twin Knights": [("cobalt_revenant", 3), ("hollow_cantor", 1), ("basalt_afrit", 1)],
     "Thunder Spire Belvedere": [("ember_gargoyle", 1)],
     "Reliquary Pavilion of the Drowned Saint": [("hollow_cantor", 1)],
-    "Abyssal Catacomb Balcony": [("cobalt_revenant", 1), ("iron_reaver", 1), ("death_wyvern", 1)],
+    "Abyssal Catacomb Balcony": [("cobalt_revenant", 1), ("crimson_reaver", 1), ("death_wyvern", 1)],
 }
 
 

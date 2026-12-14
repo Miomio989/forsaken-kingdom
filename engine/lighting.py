@@ -244,6 +244,11 @@ def bake_vertices(pos: np.ndarray, nrm: np.ndarray, ao: np.ndarray, lights: list
         vis = np.where(blocked, 0.0, 1.0).astype(np.float32)
         ch[k][near] += (att * vis)[:, None] * col[None]
 
+    # --- Build/Doom-style directional face shade ("fake contrast"): N/S-facing walls sit a shade darker, E/W-facing walls a shade
+    # lighter, ceilings / undersides fall off - gives every box, tower and arch a readable lit/shadow side even in flat storm light
+    fc = 1.0 + 0.085 * np.abs(nrm[:, 0]) - 0.10 * np.abs(nrm[:, 2]) - 0.10 * np.clip(-nrm[:, 1], 0.0, 1.0)
+    ch *= fc[None, :, None].astype(np.float32)
+
     # --- emissive surfaces: lava / water / stained glass glow on their own (pulse channel carries the breathing)
     if tex in EMISSIVE_TEX:
         e = np.asarray(EMISSIVE_TEX[tex], np.float32)

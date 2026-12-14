@@ -22,6 +22,7 @@ PROJ = {   # speed m/s, gravity m/s^2, hit radius, light colour, visual size (m)
     "ember_bolt": dict(speed=15.0, grav=0.0, rad=0.5, col=(1.0, 0.45, 0.12), size=0.75, add=True),
     "naga_venom": dict(speed=12.5, grav=2.0, rad=0.5, col=(0.40, 1.0, 0.28), size=0.7, add=True),
     "reaver_axe": dict(speed=13.0, grav=3.2, rad=0.6, col=(0.9, 0.85, 0.7), size=0.95, add=False),
+    "crimson_axe": dict(speed=10.5, grav=0.0, rad=0.62, col=(1.0, 0.18, 0.10), size=1.10, add=False, homing=True, turn=2.1),   # elite: steers onto the player
     "afrit_fireball": dict(speed=13.0, grav=0.0, rad=0.65, col=(1.0, 0.42, 0.08), size=1.15, add=True),
     "wyvern_flame": dict(speed=17.0, grav=0.6, rad=0.6, col=(1.0, 0.5, 0.12), size=0.95, add=True),
 }
@@ -34,10 +35,10 @@ class Enemy:
     def __init__(self, kind, meta, x, y, z, yaw, rnd):
         self.kind = kind; self.m = meta
         self.x, self.y, self.z, self.yaw = x, y, z, yaw
-        self.hp = float(meta["hp"]); self.state = STATE_IDLE
+        self.hp = float(meta["hp"]); self.state = STATE_IDLE; self.lift = 1.0
         self.anim = "walk"; self.frame = 0; self.t = 0.0
         if meta.get("dormant"):
-            self.state = STATE_DORMANT; self.anim = "wake"
+            self.state = STATE_DORMANT; self.anim = "wake"; self.lift = 0.0       # sleeps on the ground, rises as it wakes
         self.cool = rnd.uniform(0.6, 2.0); self.sight_t = rnd.random() * 0.25; self.sees = False
         self.alert = False; self.fired = False; self.phase = rnd.random() * 8.0
         self.strafe = rnd.choice((-1.0, 1.0)); self.strafe_t = rnd.uniform(1.0, 3.0)
@@ -51,7 +52,7 @@ class Enemy:
     def y0(self):
         if self.state in (STATE_DORMANT, STATE_WAKE):
             return self.y
-        return self.y + self.m.get("hover", 0.0) * (0.5 if self.m["kind"] == "flier" else 0.35 if self.m["kind"] == "floater" else 0.0)
+        return self.y + self.m.get("hover", 0.0) * (0.5 if self.m["kind"] == "flier" else 0.35 if self.m["kind"] == "floater" else 0.0) * self.lift
 
 
 class Projectile:
@@ -142,9 +143,11 @@ class EnemyManager:
         pe = np.array([player.x, player.y + 1.45, player.z], np.float32)
         for e in self.enemies:
             e.hurt_flash = max(0.0, e.hurt_flash - dt)
+            if e.state not in (STATE_DORMANT, STATE_WAKE):
+                e.lift = min(1.0, e.lift + dt * 2.2)
             if e.dead:
                 e.t += dt
-                e.frame = min(self.meta_frames(e, "death") - 1, int(e.t / 0.15))
+                am = e.m["anims"]["death"]; e.frame = min(am["frames"] - 1, int(e.t * am["fps"]))
                 continue
             dx, dz = player.x - e.x, player.z - e.z
             dist = math.hypot(dx, dz)
@@ -155,9 +158,9 @@ class EnemyManager:
                     if (dist < 8.5 and not player.dead and abs(player.y - e.y) < 4.0) or e.alert:
                         e.state = STATE_WAKE; e.t = 0.0; self.events.append(("wake", (e.x, e.y + 0.8, e.z), e.kind))
                 else:
-                    nfr = self.meta_frames(e, "wake")
-                    e.frame = min(nfr - 1, int(e.t / WAKE_FRAME_T))
-                    if e.t > WAKE_FRAME_T * nfr + 0.15:
+                    wm_ = e.m["anims"]["wake"]; nfr = wm_["frames"]
+                    e.frame = min(nfr - 1, int(e.t * wm_["fps"]))
+                    if e.t > nfr / wm_["fps"] + 0.15:
                         e.state = STATE_CHASE; e.anim = "walk"; e.alert = True; e.t = 0.0; e.cool = 0.6
                 continue
             e.sight_t -= dt
@@ -169,10 +172,11 @@ class EnemyManager:
                     e.alert = True
             e.t += dt
             if e.state == STATE_IDLE:
+                wk = e.m["anims"]["walk"]; nw = wk["frames"]
                 if e.m["kind"] != "walker":
-                    e.frame = int((self.t_now + e.phase) * 8) % 8
+                    e.frame = int((self.t_now + e.phase) * wk["fps"]) % nw
                 else:
-                    e.frame = 2 if e.m["title"] != "Chasm Naga" else int((self.t_now * 4 + e.phase)) % 8
+                    e.frame = nw // 4 if e.m["title"] != "Chasm Naga" else int(self.t_now * wk["fps"] * 0.5 + e.phase) % nw
                 if e.alert:
                     e.state = STATE_CHASE; e.t = 0.0
             elif e.state == STATE_CHASE:
@@ -184,16 +188,17 @@ class EnemyManager:
                 if not e.sees and dist > e.m["range"] * 2.5:
                     e.alert = False; e.state = STATE_IDLE
             elif e.state == STATE_ATTACK:
-                e.frame = min(3, int(e.t / 0.17))
+                at = e.m["anims"]["attack"]; nfa = at["frames"]; fps_a = at["fps"]
+                e.frame = min(nfa - 1, int(e.t * fps_a))
                 e.yaw = self._turn(e.yaw, math.atan2(dx, -dz), 9.0 * dt)
-                if e.frame >= 1 and not e.fired:
+                if e.frame >= max(1, int(nfa * at.get("release", 0.34))) and not e.fired:
                     e.fired = True
                     self._attack(e, player, dist, pe)
-                if e.t >= 0.17 * 4 + 0.05:
+                if e.t >= nfa / fps_a + 0.05:
                     e.state = STATE_CHASE; e.anim = "walk"; e.cool = self.rnd.uniform(1.1, 2.6)
             elif e.state == STATE_PAIN:
-                e.frame = 0
-                if e.t > 0.32:
+                pa = e.m["anims"]["pain"]; e.frame = min(pa["frames"] - 1, int(e.t * pa["fps"]))
+                if e.t > pa["frames"] / pa["fps"] + 0.08:
                     e.state = STATE_CHASE; e.anim = "walk"
         self._update_projectiles(player, dt)
 
@@ -243,7 +248,7 @@ class EnemyManager:
                     continue
             e.x, e.z = nx, nz_; moved = True
             break
-        e.frame = int((self.t_now * e.m["anims"]["walk"]["fps"] * (0.6 if kind == "walker" else 1.0) + e.phase)) % 8 if (moved or kind != "walker") else 2
+        e.frame = int((self.t_now * e.m["anims"]["walk"]["fps"] * (0.6 if kind == "walker" else 1.0) + e.phase)) % e.m["anims"]["walk"]["frames"] if (moved or kind != "walker") else e.m["anims"]["walk"]["frames"] // 4
 
     def _attack(self, e, player, dist, pe):
         m = e.m
@@ -281,6 +286,10 @@ class EnemyManager:
                 continue
             pr.age += dt
             pr.v[1] -= P["grav"] * dt
+            if P.get("homing") and pr.age < 3.6 and not player.dead:         # Crimson Reaver axes steer onto the player
+                dh = pe - pr.p; Lh = float(np.linalg.norm(dh))
+                if Lh > 0.7:
+                    pr.v += (dh / Lh * P["speed"] - pr.v) * min(1.0, P["turn"] * dt)
             step = pr.v * dt; ln = float(np.linalg.norm(step))
             if ln > 0:
                 dist, nrm = LT.raycast(pr.p.astype(np.float32), (step / ln).astype(np.float32), self.colliders, ln + 0.05)
