@@ -2,40 +2,41 @@
  "iron_reaver": {
   "title": "Iron Reaver",
   "ppm": 150.0,
-  "frame_w": 495,
-  "frame_h": 483,
-  "ref_px": 455.92,
+  "frame_w": 521,
+  "frame_h": 515,
+  "ref_px": 466.74,
   "anims": {
    "walk": {
     "file": "iron_reaver_walk.png",
-    "frames": 8,
+    "frames": 16,
     "angles": 8,
     "loop": true,
-    "fps": 9,
+    "fps": 18,
     "layout": "grid"
    },
    "attack": {
     "file": "iron_reaver_attack.png",
-    "frames": 4,
+    "frames": 12,
     "angles": 8,
     "loop": false,
-    "fps": 7,
-    "layout": "grid"
+    "fps": 16,
+    "layout": "grid",
+    "release": 0.34
    },
    "pain": {
     "file": "iron_reaver_pain.png",
-    "frames": 1,
+    "frames": 4,
     "angles": 8,
     "loop": false,
-    "fps": 1,
+    "fps": 12,
     "layout": "grid"
    },
    "death": {
     "file": "iron_reaver_death.png",
-    "frames": 6,
+    "frames": 12,
     "angles": 1,
     "loop": false,
-    "fps": 8,
+    "fps": 12,
     "layout": "strip"
    }
   },
