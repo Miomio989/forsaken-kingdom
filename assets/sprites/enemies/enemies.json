@@ -177,40 +177,49 @@
  "ember_gargoyle": {
   "title": "Ember Gargoyle",
   "ppm": 150.0,
-  "frame_w": 495,
-  "frame_h": 390,
-  "ref_px": 381.26,
+  "frame_w": 644,
+  "frame_h": 509,
+  "ref_px": 448.92,
   "anims": {
    "walk": {
     "file": "ember_gargoyle_walk.png",
-    "frames": 8,
+    "frames": 16,
     "angles": 8,
     "loop": true,
-    "fps": 9,
+    "fps": 18,
     "layout": "grid"
    },
    "attack": {
     "file": "ember_gargoyle_attack.png",
-    "frames": 4,
+    "frames": 12,
     "angles": 8,
     "loop": false,
-    "fps": 7,
-    "layout": "grid"
+    "fps": 16,
+    "layout": "grid",
+    "release": 0.34
    },
    "pain": {
     "file": "ember_gargoyle_pain.png",
-    "frames": 1,
+    "frames": 4,
     "angles": 8,
     "loop": false,
-    "fps": 1,
+    "fps": 12,
     "layout": "grid"
    },
    "death": {
     "file": "ember_gargoyle_death.png",
-    "frames": 6,
+    "frames": 12,
     "angles": 1,
     "loop": false,
-    "fps": 8,
+    "fps": 12,
+    "layout": "strip"
+   },
+   "wake": {
+    "file": "ember_gargoyle_wake.png",
+    "frames": 12,
+    "angles": 1,
+    "loop": false,
+    "fps": 12,
     "layout": "strip"
    }
   },
@@ -232,7 +241,8 @@
   "range": 16.0,
   "pain": 0.7,
   "eye": 1.4,
-  "hover": 1.1
+  "hover": 1.1,
+  "dormant": true
  },
  "chasm_naga": {
   "title": "Chasm Naga",
