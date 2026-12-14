@@ -255,3 +255,37 @@ def hand(wr, fwd, outward, mat, size=1.0, curl=0.8):
     out += tube([t0, t0 + o * 0.026 * size + f * 0.022 * size, t0 + o * 0.020 * size + f * 0.060 * size - p * 0.020 * size * curl],
                 [0.0165 * size, 0.0135 * size, 0.0105 * size], mat, segs=8, n=12, uv=(1, 1))
     return out
+
+
+def _ky_interp(keys, i, f):
+    k0 = keys[0]
+    if isinstance(k0, dict):
+        return {a: _ky_interp([kk[a] for kk in keys], i, f) for a in k0}
+    if isinstance(k0, (tuple, list)) and not (len(k0) and isinstance(k0[0], (int, float)) and False):
+        return type(k0)(_ky_interp([kk[j] for kk in keys], i, f) for j in range(len(k0)))
+    if k0 is None or isinstance(k0, (bool, str)):
+        return keys[i] if f < 0.5 else keys[i + 1]
+    a = np.asarray(keys, float)
+    N = len(a)
+    p0, p1, p2, p3 = a[max(i - 1, 0)], a[i], a[i + 1], a[min(i + 2, N - 1)]
+    m1 = 0.5 * (p2 - p0); m2 = 0.5 * (p3 - p1)
+    f2, f3 = f * f, f * f * f
+    v = (2 * f3 - 3 * f2 + 1) * p1 + (f3 - 2 * f2 + f) * m1 + (-2 * f3 + 3 * f2) * p2 + (f3 - f2) * m2
+    v = np.clip(v, a.min(axis=0), a.max(axis=0))
+    return float(v) if v.ndim == 0 else v
+
+
+def ku(k, n, nk):
+    """Key-space position of frame k (0..n-1) over nk evenly spaced keys (0..nk-1)."""
+    return 0.0 if n <= 1 else k / (n - 1) * (nk - 1)
+
+
+def ky(keys, k, n):
+    """Smooth (Catmull-Rom, overshoot-clamped) sampling of a list of key poses over an n-frame animation.
+    Works on scalars, ndarrays, tuples, lists and dicts of those (recursive); frame 0 = first key, frame n-1 = last key."""
+    keys = list(keys); N = len(keys)
+    if N == 1 or n <= 1:
+        return _ky_interp(keys + keys, 0, 0.0)
+    u = ku(k, n, N)
+    i = min(int(math.floor(u + 1e-9)), N - 2); f = min(max(u - i, 0.0), 1.0)
+    return _ky_interp(keys, i, f)

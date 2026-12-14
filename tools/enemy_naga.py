@@ -73,16 +73,16 @@ def build_naga(anim, k, n):
         lean = 0.05 * math.sin(2 * PI * ph * 2); sway = 0.05 * math.sin(2 * PI * ph + 0.6); head_yaw = 0.12 * math.sin(2 * PI * ph + 1.2)
         O = v3(-0.30 + 0.015 * math.sin(2 * PI * ph), 1.02 + 0.02 * math.sin(4 * PI * ph), 0.36); dv = v3(0.06 + 0.03 * math.sin(2 * PI * ph), 1.0, 0.22)
     elif anim == "attack":
-        S = [dict(lean=-0.30, hood=1.0, jaw=0.5, O=v3(-0.18, 1.12, -0.05), dv=v3(0, 0.12, 1.0), mouth=0.2, hp=-0.15),
+        S = ky([dict(lean=-0.30, hood=1.0, jaw=0.5, O=v3(-0.18, 1.12, -0.05), dv=v3(0, 0.12, 1.0), mouth=0.2, hp=-0.15),
              dict(lean=0.50, hood=1.0, jaw=0.95, O=v3(-0.12, 1.14, 0.62), dv=v3(0, 0.05, 1.0), mouth=1.0, hp=0.25),
              dict(lean=0.64, hood=0.9, jaw=0.7, O=v3(-0.10, 1.00, 0.95), dv=v3(0, -0.02, 1.0), mouth=0.5, hp=0.3),
-             dict(lean=0.18, hood=0.75, jaw=0.25, O=v3(-0.24, 1.05, 0.40), dv=v3(0.04, 0.5, 1.0), mouth=0.0, hp=0.05)][k % 4]
+             dict(lean=0.18, hood=0.75, jaw=0.25, O=v3(-0.24, 1.05, 0.40), dv=v3(0.04, 0.5, 1.0), mouth=0.0, hp=0.05)], k, n)
         lean, hood, jaw, O, dv, mouth, head_pitch = S["lean"], S["hood"], S["jaw"], S["O"], S["dv"], S["mouth"], S["hp"]
-        wave_amp = [0.08, 0.30, 0.24, 0.16][k % 4]; ph = [0.0, 0.12, 0.25, 0.4][k % 4]
+        wave_amp = ky([0.08, 0.30, 0.24, 0.16], k, n); ph = ky([0.0, 0.12, 0.25, 0.4], k, n)
     elif anim == "pain":
         lean = -0.42; hood = 1.0; jaw = 0.8; head_pitch = -0.4; O = v3(-0.36, 1.0, 0.18); dv = v3(-0.25, 1.0, -0.1); wave_amp = 0.30; ph = 0.3; sway = 0.08
     elif anim == "death":
-        d = [0.0, 0.18, 0.40, 0.64, 0.86, 1.0][k]
+        d = ky([0.0, 0.18, 0.40, 0.64, 0.86, 1.0], k, n)
         fall = 1.50 * d ** 1.25; lean = 0.0; hood = 1.0 - 0.9 * d; jaw = 0.8; head_pitch = 0.2 * d
         wave_amp = 0.20 * (1 - 0.7 * d); ph = 0.4 * d
         trident_on = d < 0.45

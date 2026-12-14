@@ -118,16 +118,16 @@ def build_afrit(anim, k, n):
         legs_kick = math.sin(2 * PI * ph)
     elif anim == "attack":
         # 0: arms sweep back, fire gathers  1: both hands thrust, fireball leaves  2: follow-through  3: recover
-        pitch = [-0.12, 0.38, 0.26, 0.14][k % 4]; y = [1.18, 1.0, 1.04, 1.08][k % 4]
-        jaw = [0.55, 0.9, 0.5, 0.2][k % 4]; wph = [0.55, 0.0, 0.2, 0.4][k % 4]
-        head_pitch = [-0.2, 0.18, 0.1, 0.0][k % 4]; cast = [0.7, 1.0, 0.4, 0.0][k % 4]; core = 1.0 + 1.4 * cast
-        armL = [(v3(0.62, 0.50, -0.10), v3(0.52, 0.72, -0.18)), (v3(0.36, 0.16, 0.42), v3(0.18, 0.10, 0.70)), (v3(0.40, 0.14, 0.34), v3(0.26, 0.04, 0.58)), (v3(0.48, 0.14, 0.2), v3(0.40, -0.06, 0.38))][k % 4]
+        pitch = ky([-0.12, 0.38, 0.26, 0.14], k, n); y = ky([1.18, 1.0, 1.04, 1.08], k, n)
+        jaw = ky([0.55, 0.9, 0.5, 0.2], k, n); wph = ky([0.55, 0.0, 0.2, 0.4], k, n)
+        head_pitch = ky([-0.2, 0.18, 0.1, 0.0], k, n); cast = ky([0.7, 1.0, 0.4, 0.0], k, n); core = 1.0 + 1.4 * cast
+        armL = ky([(v3(0.62, 0.50, -0.10), v3(0.52, 0.72, -0.18)), (v3(0.36, 0.16, 0.42), v3(0.18, 0.10, 0.70)), (v3(0.40, 0.14, 0.34), v3(0.26, 0.04, 0.58)), (v3(0.48, 0.14, 0.2), v3(0.40, -0.06, 0.38))], k, n)
         armR = (v3(-armL[0][0], armL[0][1], armL[0][2]), v3(-armL[1][0], armL[1][1], armL[1][2]))
     elif anim == "pain":
         pitch = -0.30; y = 1.1; jaw = 0.7; wph = 0.62; lagk = 0.4; head_pitch = -0.45; core = 2.0
         armL = (v3(0.62, 0.40, -0.05), v3(0.74, 0.58, -0.02)); armR = (v3(-0.62, 0.40, -0.05), v3(-0.74, 0.58, -0.02))
     elif anim == "death":
-        d = [0.0, 0.2, 0.42, 0.62, 0.82, 1.0][k]
+        d = ky([0.0, 0.2, 0.42, 0.62, 0.82, 1.0], k, n)
         pitch = 0.2 + 1.15 * d ** 1.3; roll = 1.5 * min(1.0, d * 1.15)
         y = 1.22 - 0.60 * d ** 1.5 + 0.05 * math.sin(d * 9) * (1 - d)
         fold = 0.9 * d; jaw = 0.8; lagk = 0.5; wph = 0.5 + 0.35 * d; spread = 1.05 - 0.15 * d; head_pitch = -0.5 * d
@@ -171,9 +171,9 @@ def build_afrit(anim, k, n):
         fx.append(("flame", sh + v3(s_ * 0.06, 0.14, -0.02), 0.08, 0.20, ph * 5 + k + s_, 21 + s_, 1.3))
         if cast > 0.0:
             fx.append(("glow", wr + nz(wr - el) * 0.12, 0.17 * cast, (1.0, 0.5, 0.1), 1.1 * cast))
-    if anim == "attack" and k % 4 in (0, 1):
+    if anim == "attack" and ku(k, n, 4) <= 1.3:
         mid = (armL[1] + armR[1]) * 0.5 + v3(0, 0, 0.12)
-        fx.append(("glow", mid, 0.30 + 0.12 * (k % 4), (1.0, 0.5, 0.1), 1.1))
+        fx.append(("glow", mid, 0.30 + 0.12 * ku(k, n, 4), (1.0, 0.5, 0.1), 1.1))
         fx.append(("sparks", mid, 14, (1.0, 0.7, 0.2), 4 + k))
     # ---- legs: short heavy haunches, dangling; trailing embers
     for side in (1, -1):
@@ -237,13 +237,13 @@ def build_wyvern(anim, k, n):
         pitch = 0.50 + 0.06 * math.sin(2 * PI * ph + 1.0)
         neck_s = 0.04 * math.sin(2 * PI * ph + 0.6)
     elif anim == "attack":
-        pitch = [0.05, 0.30, 0.30, 0.40][k % 4]; y = [1.42, 1.30, 1.30, 1.32][k % 4]
-        jaw = [0.55, 1.0, 0.8, 0.25][k % 4]; breath = [0.8, 1.0, 0.45, 0.0][k % 4]
-        wph = [0.58, 0.02, 0.22, 0.42][k % 4]; head_pitch = [-0.50, -0.20, -0.12, 0.0][k % 4]; neck_s = [-0.12, 0.12, 0.08, 0.0][k % 4]
+        pitch = ky([0.05, 0.30, 0.30, 0.40], k, n); y = ky([1.42, 1.30, 1.30, 1.32], k, n)
+        jaw = ky([0.55, 1.0, 0.8, 0.25], k, n); breath = ky([0.8, 1.0, 0.45, 0.0], k, n)
+        wph = ky([0.58, 0.02, 0.22, 0.42], k, n); head_pitch = ky([-0.50, -0.20, -0.12, 0.0], k, n); neck_s = ky([-0.12, 0.12, 0.08, 0.0], k, n)
     elif anim == "pain":
         pitch = 0.05; y = 1.38; jaw = 0.7; wph = 0.62; lagk = 0.4; head_pitch = -0.55; neck_s = -0.14; tail_curl = 0.4
     elif anim == "death":
-        d = [0.0, 0.2, 0.42, 0.62, 0.82, 1.0][k]
+        d = ky([0.0, 0.2, 0.42, 0.62, 0.82, 1.0], k, n)
         pitch = 0.5 + 0.35 * d ** 1.3; roll = 1.5 * min(1.0, d * 1.15)
         y = 1.50 - 0.98 * d ** 1.55 + 0.06 * math.sin(d * 9) * (1 - d)
         fd = min(1.0, 1.8 * d); fold = 0.95 * fd; jaw = 0.8; lagk = 0.5; wph = 0.5 + 0.3 * d; spread = 1.40 - 0.70 * fd; head_pitch = -0.4 * d; tail_curl = 0.8 * d
@@ -285,9 +285,9 @@ def build_wyvern(anim, k, n):
     if breath > 0.05:
         mouth = hcw + HS * (Rh @ v3(0, -0.07, 0.30))
         fx.append(("glow", mouth, 0.14 + 0.12 * breath, (1.0, 0.5, 0.1), 0.9 * breath))
-        if anim == "attack" and k % 4 in (1, 2):
+        if anim == "attack" and 0.7 <= ku(k, n, 4) <= 2.3:
             jet = Rh @ v3(0, 0, 1.0)
-            fx.append(("jet", mouth, 1.00 if k % 4 == 1 else 0.70, jet + v3(0, -0.12, 0), 0.30, 7 + k * 3, 1.25))
+            fx.append(("jet", mouth, 1.00 if ku(k, n, 4) < 1.6 else 0.70, jet + v3(0, -0.12, 0), 0.30, 7 + k * 3, 1.25))
             fx.append(("sparks", mouth + jet * 0.5, 22, (1.0, 0.65, 0.2), 8 + k))
     # ---- hind legs: powerful digitigrade with raptor talons (dangling in flight)
     for side in (1, -1):

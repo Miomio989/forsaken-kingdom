@@ -112,18 +112,18 @@ def reaver_pose(anim, k, n, B):
         return P, ex
     if anim == "attack":
         # 0 wind-up (axe behind the head, chest coiled), 1 release, 2 follow-through (axe gone), 3 recover
-        S = [dict(pel=(0.0, B.rest_pel - 0.05, -0.05), pel_rot=(0, 0.35, 0), spine_rot=(-0.10, -0.75, 0.0), head_rot=(0.05, 0.45, 0), handR=(-0.36, 2.02, -0.28),
+        S = ky([dict(pel=(0.0, B.rest_pel - 0.05, -0.05), pel_rot=(0, 0.35, 0), spine_rot=(-0.10, -0.75, 0.0), head_rot=(0.05, 0.45, 0), handR=(-0.36, 2.02, -0.28),
                   handL=(0.50, 1.15, 0.28), footL=(0.20, 0, 0.22), footR=(-0.24, 0, -0.30)),
              dict(pel=(0.0, B.rest_pel - 0.10, 0.12), pel_rot=(0, -0.2, 0), spine_rot=(0.30, 0.30, 0.0), head_rot=(-0.1, -0.2, 0), handR=(-0.22, 1.58, 0.80),
                   handL=(0.46, 1.0, 0.0), footL=(0.20, 0, 0.30), footR=(-0.24, 0, -0.26)),
              dict(pel=(0.0, B.rest_pel - 0.13, 0.17), pel_rot=(0, -0.35, 0), spine_rot=(0.42, 0.55, 0.0), head_rot=(-0.2, -0.3, 0), handR=(-0.05, 1.10, 0.88),
                   handL=(0.44, 0.95, -0.10), footL=(0.20, 0, 0.32), footR=(-0.24, 0, -0.22)),
              dict(pel=(0.0, B.rest_pel - 0.06, 0.04), pel_rot=(0, -0.1, 0), spine_rot=(0.20, 0.10, 0.0), head_rot=(-0.05, 0, 0), handR=(-0.40, 0.90, 0.25),
-                  handL=(0.46, 0.90, 0.10), footL=(0.20, 0, 0.20), footR=(-0.22, 0, -0.18))][k % 4]
+                  handL=(0.46, 0.90, 0.10), footL=(0.20, 0, 0.20), footR=(-0.22, 0, -0.18))], k, n)
         P = dict(S)
         P.setdefault("footL_rot", (0, 0, 0)); P.setdefault("footR_rot", (0, 0, 0))
-        ex["axe_r"] = k < 2
-        ex["hold"] = dict(L=(0.2, 0.9, 0.35), R=(-0.1, 1.0, -0.6) if k == 0 else ((0.0, 1.0, 0.7) if k == 1 else (-0.2, 0.9, 0.3)))
+        ex["axe_r"] = ku(k, n, 4) < 1.5
+        ex["hold"] = dict(L=(0.2, 0.9, 0.35), R=tuple(ky([(-0.1, 1.0, -0.6), (0.0, 1.0, 0.7), (-0.2, 0.9, 0.3), (-0.2, 0.9, 0.3)], k, n)))
         return P, ex
     if anim == "pain":
         P = dict(pel=(0.0, B.rest_pel - 0.07, -0.10), pel_rot=(-0.05, 0.1, 0), spine_rot=(-0.34, 0.25, 0.1), head_rot=(-0.35, 0.2, 0),
@@ -132,14 +132,14 @@ def reaver_pose(anim, k, n, B):
         ex["hold"] = dict(L=(0.5, 0.8, 0.3), R=(-0.5, 0.8, 0.3))
         return P, ex
     if anim == "death":
-        pel_dy = [0.05, 0.22, 0.30, 0.34, 0.36, 0.36][k]
-        th = [0.0, 0.0, 0.38, 0.95, 1.42, 1.5708][k]
-        P = dict(pel=(0.0, B.rest_pel - pel_dy, -0.10 - 0.10 * k * 0.4), pel_rot=(0.0, 0.0, 0), spine_rot=(-0.30 - 0.10 * min(k, 3), 0.15, 0), head_rot=(-0.4, 0.1, 0),
-                 handL=(0.80, 1.05 + 0.05 * k, -0.1), handR=(-0.8, 1.0 + 0.05 * k, -0.1), footL=(0.24, 0, 0.16), footR=(-0.26, 0, -0.2),
+        pel_dy = ky([0.05, 0.22, 0.30, 0.34, 0.36, 0.36], k, n)
+        th = ky([0.0, 0.0, 0.38, 0.95, 1.42, 1.5708], k, n)
+        P = dict(pel=(0.0, B.rest_pel - pel_dy, -0.10 - 0.10 * ku(k, n, 6) * 0.4), pel_rot=(0.0, 0.0, 0), spine_rot=(-0.30 - 0.10 * min(k, 3), 0.15, 0), head_rot=(-0.4, 0.1, 0),
+                 handL=(0.80, 1.05 + 0.05 * ku(k, n, 6), -0.1), handR=(-0.8, 1.0 + 0.05 * ku(k, n, 6), -0.1), footL=(0.24, 0, 0.16), footR=(-0.26, 0, -0.2),
                  poleL=(0.5, 0.2, -0.6), poleR=(-0.5, 0.2, -0.6))
         ex["fall"] = th
-        ex["axe_r"] = ex["axe_l"] = k < 2
-        ex["dead_axes"] = k >= 2
+        ex["axe_r"] = ex["axe_l"] = ku(k, n, 6) < 1.5
+        ex["dead_axes"] = ku(k, n, 6) >= 1.5
         ex["hold"] = dict(L=(0.5, 0.8, 0.3), R=(-0.5, 0.8, 0.3))
         return P, ex
     raise ValueError(anim)
@@ -316,17 +316,17 @@ def revenant_pose(anim, k, n, B):
         ex.update(ph=phi, hold=dict(R=(0.0, 0.55, 0.85 - 0.0)), cape_amp=0.075)
         return P, ex
     if anim == "attack":
-        S = [dict(pel=(0, B.rest_pel - 0.03, -0.04), pel_rot=(0, -0.28, 0), spine_rot=(-0.12, -0.45, 0.0), head_rot=(0.0, 0.3, 0), handR=(-0.18, 2.00, -0.10),
+        S = ky([dict(pel=(0, B.rest_pel - 0.03, -0.04), pel_rot=(0, -0.28, 0), spine_rot=(-0.12, -0.45, 0.0), head_rot=(0.0, 0.3, 0), handR=(-0.18, 2.00, -0.10),
                   handL=(0.40, 1.18, 0.30), footL=(0.14, 0, 0.26), footR=(-0.14, 0, -0.26)),
              dict(pel=(0, B.rest_pel - 0.08, 0.10), pel_rot=(0, 0.1, 0), spine_rot=(0.30, 0.15, 0.0), head_rot=(0.1, -0.1, 0), handR=(-0.12, 1.40, 0.85),
                   handL=(0.40, 1.15, 0.32), footL=(0.14, 0, 0.36), footR=(-0.14, 0, -0.22)),
              dict(pel=(0, B.rest_pel - 0.11, 0.14), pel_rot=(0, 0.22, 0), spine_rot=(0.46, 0.3, 0.0), head_rot=(0.15, -0.15, 0), handR=(0.02, 0.62, 0.80),
                   handL=(0.38, 1.1, 0.30), footL=(0.14, 0, 0.40), footR=(-0.14, 0, -0.20)),
              dict(pel=(0, B.rest_pel - 0.05, 0.03), pel_rot=(0, 0.05, 0), spine_rot=(0.18, 0.1, 0.0), head_rot=(0.0, 0, 0), handR=(-0.25, 0.95, 0.35),
-                  handL=(0.38, 1.15, 0.30), footL=(0.14, 0, 0.28), footR=(-0.14, 0, -0.20))][k % 4]
+                  handL=(0.38, 1.15, 0.30), footL=(0.14, 0, 0.28), footR=(-0.14, 0, -0.20))], k, n)
         P = dict(S); P["poleR"] = (-0.5, 0.3, -0.5); P["poleL"] = (0.8, -0.2, -0.4)
-        sw = [(0.0, 0.85, -0.45), (0.0, 0.25, 0.95), (0.0, -0.45, 0.9), (0.0, 0.5, 0.85)][k % 4]
-        ex.update(hold=dict(R=sw), ph=0.2 * k, cape_amp=[0.05, 0.12, 0.16, 0.09][k % 4])
+        sw = ky([(0.0, 0.85, -0.45), (0.0, 0.25, 0.95), (0.0, -0.45, 0.9), (0.0, 0.5, 0.85)], k, n)
+        ex.update(hold=dict(R=sw), ph=0.2 * ku(k, n, 4), cape_amp=ky([0.05, 0.12, 0.16, 0.09], k, n))
         return P, ex
     if anim == "pain":
         P = dict(pel=(0, B.rest_pel - 0.05, -0.08), pel_rot=(-0.04, 0.1, 0), spine_rot=(-0.30, 0.2, 0.08), head_rot=(-0.3, 0.15, 0),
@@ -334,12 +334,11 @@ def revenant_pose(anim, k, n, B):
         ex.update(hold=dict(R=(0.0, 0.6, 0.8)), cape_amp=0.12)
         return P, ex
     if anim == "death":
-        dy = [0.04, 0.16, 0.30, 0.40, 0.42][k % 5] if k < 5 else 0.42
-        th = [0.0, 0.0, 0.35, 0.9, 1.4, 1.5708][k]
-        P = dict(pel=(0, B.rest_pel - [0.04, 0.16, 0.28, 0.36, 0.38, 0.38][k], -0.08 - 0.04 * k), pel_rot=(0, 0, 0), spine_rot=(-0.25 - 0.1 * min(k, 3), 0.1, 0),
-                 head_rot=(-0.3, 0, 0), handL=(0.62, 1.0 + 0.06 * k, 0.0), handR=(-0.62, 0.9 + 0.05 * k, 0.0), footL=(0.16, 0, 0.14), footR=(-0.16, 0, -0.2),
+        th = ky([0.0, 0.0, 0.35, 0.9, 1.4, 1.5708], k, n)
+        P = dict(pel=(0, B.rest_pel - ky([0.04, 0.16, 0.28, 0.36, 0.38, 0.38], k, n), -0.08 - 0.04 * ku(k, n, 6)), pel_rot=(0, 0, 0), spine_rot=(-0.25 - 0.1 * min(ku(k, n, 6), 3), 0.1, 0),
+                 head_rot=(-0.3, 0, 0), handL=(0.62, 1.0 + 0.06 * ku(k, n, 6), 0.0), handR=(-0.62, 0.9 + 0.05 * ku(k, n, 6), 0.0), footL=(0.16, 0, 0.14), footR=(-0.16, 0, -0.2),
                  poleL=(0.8, 0, -0.4), poleR=(-0.5, 0.2, -0.5))
-        ex.update(fall=th, sword=k < 3, shield=k < 3, dead_sword=k >= 3, hold=dict(R=(0.0, 0.6, 0.8)), cape_amp=0.14, ph=0.1 * k)
+        ex.update(fall=th, sword=ku(k, n, 6) < 2.5, shield=ku(k, n, 6) < 2.5, dead_sword=ku(k, n, 6) >= 2.5, hold=dict(R=(0.0, 0.6, 0.8)), cape_amp=0.14, ph=0.1 * ku(k, n, 6))
         return P, ex
     raise ValueError(anim)
 

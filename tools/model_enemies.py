@@ -35,7 +35,7 @@ BUILDERS = {}
 BUILDERS.update(enemy_biped.BUILDERS); BUILDERS.update(enemy_flyers.BUILDERS); BUILDERS.update(enemy_naga.BUILDERS); BUILDERS.update(enemy_infernals.BUILDERS)
 
 # name: (title, anim frame counts, view width m, y0, y1, elevation deg, gameplay stats)
-ANIMS = dict(walk=(8, True, 9), attack=(4, False, 7), pain=(1, False, 1), death=(6, False, 8), wake=(6, False, 7))
+ANIMS = dict(walk=(16, True, 18), attack=(12, False, 16), pain=(4, False, 12), death=(12, False, 12), wake=(12, False, 12))   # v0.6: 16-frame loops
 STRIPS = ("death", "wake")      # single-view strips (death = side view, wake = front view)
 SPEC = {
     "iron_reaver": dict(key="reaver", title="Iron Reaver", wm=3.30, y0=-0.17, y1=3.05, hp=120, speed=2.6, radius=0.55, height=2.2, kind="walker",
@@ -86,6 +86,11 @@ def render_frame(args):
     ms, fxl = BUILDERS[s["key"]](anim, k, n)
     a = ang * math.pi / 4
     Rm = mat_ry(a)
+    if anim == "pain":      # hit recoil: the whole body snaps back about the pelvis and settles (generic across the bestiary)
+        rc = float(kf(k / max(1, n - 1), [(0.0, 0.35), (0.34, 1.0), (0.7, 0.55), (1.0, 0.15)]))
+        piv = np.array([0.0, (s["y0"] + s["y1"]) * 0.38, 0.0])
+        Tr = mat_t(*(piv + np.array([0.0, -0.03 * rc, -0.10 * rc]))) @ mat_rx(-0.16 * rc) @ mat_t(*(-piv))
+        ms = [m.transformed(Tr) for m in ms]
     ms = [m.transformed(Rm) for m in ms]
     pm, g = render(ms, cam, [dict(l) for l in LIGHTS], W, H, ss=2, env=ENV, ssao=0.8, ao_radius=0.12, exposure=0.95)
     L = bloom_layer(g, 0.95, 0.72)
@@ -118,7 +123,7 @@ def render_frame(args):
             L += fx.sparks(H, W, (x, y), cnt, 0.8, (4, 22), (0, -1), col, seed=seed, i=1.4, cone=1.0)
     out = add_light(pm, L)
     arr = np.asarray(to_image(out))
-    if anim == "death" and s.get("ground_death") and k >= n - 3:      # corpses lie ON the floor (bottom margin 3 px)
+    if anim == "death" and s.get("ground_death") and k >= n // 2:      # corpses lie ON the floor (bottom margin 3 px)
         rows = np.where(arr[..., 3].max(axis=1) > 8)[0]
         if len(rows):
             gap = (H - 3) - int(rows.max())
@@ -170,7 +175,7 @@ def bake(names):
             fn = f"{name}_{anim}.png"
             Image.fromarray(sheet, "RGBA").save(os.path.join(OUT, fn), optimize=True)
             entry["anims"][anim] = dict(file=fn, frames=n, angles=1 if anim in STRIPS else ANGLES, loop=loop, fps=fps,
-                                        layout="strip" if anim in STRIPS else "grid")
+                                        layout="strip" if anim in STRIPS else "grid", **({"release": 0.34} if anim == "attack" else {}))
         meta[name] = entry
         json.dump(meta, open(meta_p, "w"), indent=1)
         print(f"baked {name}: {len(js)} frames in {time.time() - t0:.0f}s", flush=True)
