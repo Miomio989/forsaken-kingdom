@@ -425,5 +425,66 @@
   "hover": 1.3,
   "burst": 3,
   "ground_death": true
+ },
+ "crimson_reaver": {
+  "title": "Crimson Reaver",
+  "ppm": 150.0,
+  "frame_w": 555,
+  "frame_h": 494,
+  "ref_px": 463.64,
+  "anims": {
+   "walk": {
+    "file": "crimson_reaver_walk.png",
+    "frames": 16,
+    "angles": 8,
+    "loop": true,
+    "fps": 18,
+    "layout": "grid"
+   },
+   "attack": {
+    "file": "crimson_reaver_attack.png",
+    "frames": 12,
+    "angles": 8,
+    "loop": false,
+    "fps": 16,
+    "layout": "grid",
+    "release": 0.34
+   },
+   "pain": {
+    "file": "crimson_reaver_pain.png",
+    "frames": 4,
+    "angles": 8,
+    "loop": false,
+    "fps": 12,
+    "layout": "grid"
+   },
+   "death": {
+    "file": "crimson_reaver_death.png",
+    "frames": 12,
+    "angles": 1,
+    "loop": false,
+    "fps": 12,
+    "layout": "strip"
+   }
+  },
+  "hp": 240,
+  "speed": 3.1,
+  "radius": 0.62,
+  "height": 2.45,
+  "kind": "walker",
+  "attack": "throw",
+  "proj": "crimson_axe",
+  "burst": 2,
+  "dmg": [
+   16,
+   26
+  ],
+  "melee": [
+   12,
+   20
+  ],
+  "range": 17.0,
+  "pain": 0.18,
+  "eye": 2.2
  }
 }

@@ -244,8 +244,10 @@ def wing_parts(side, ph, spread, m, lagk=1.0, fold=0.0, S=None, H=None, tips=Non
     return out
 
 
-def build_gargoyle(anim, k, n):
+def build_gargoyle(anim, k, n, mo=None):
     m = mats(); fx = []
+    if mo:
+        m = dict(m, **mo)
     ph = k / n if anim == "walk" else 0.0
     out = []
     pitch, roll, y = 0.34, 0.0, 1.02
@@ -278,6 +280,33 @@ def build_gargoyle(anim, k, n):
         fold = min(1.0, 0.9 * d + 0.0) * 0.9; jaw = 0.7; lagk = 0.5; wph = 0.5 + 0.35 * d
         spread = 1.0 - 0.15 * d; head_pitch = -0.5 * d
         armL = (v3(0.34, 0.35, 0.05), v3(0.55, 0.25, 0.0)); armR = (v3(-0.34, 0.3, 0.1), v3(-0.5, 0.15, 0.05))
+    if anim == "wake":
+        # Blood-style ambush: a cracked stone statue crouched on its plinth, eyes kindling, dust sifting down -> flash -> the
+        # stone shell flips to ember flesh, wings unfurl and the fiend heaves itself into the air.
+        t = k / max(1, n - 1)
+        ss = lambda x: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, x)))
+        awake = t >= 0.44
+        shake = (0.020 * math.sin(k * 2.3) + 0.012 * math.sin(k * 5.1)) * (1.0 if 0.10 < t < 0.52 else 0.0)
+        unf = ss((t - 0.50) / 0.42)
+        pitch = 1.05 - 0.71 * unf + shake * 3.0; roll = shake; y = 0.76 + 0.26 * ss((t - 0.55) / 0.45)
+        fold = 1.0 - unf; spread = 0.7 + 0.3 * unf; wph = 0.5; lagk = 0.6
+        jaw = 0.05 + 0.65 * ss((t - 0.44) / 0.10) * (1.0 - ss((t - 0.66) / 0.30)); head_pitch = -0.30 * ss((t - 0.44) / 0.2) * (1.0 - unf)
+        mouth_glow = 1.0 * ss((t - 0.44) / 0.1) * (1.0 - ss((t - 0.7) / 0.3))
+        armL = (v3(0.24, 0.12, 0.34), v3(0.20, -0.08, 0.50)); armR = (v3(-0.24, 0.12, 0.34), v3(-0.20, -0.08, 0.50))
+        if not awake:
+            if "stone" not in _M:
+                st = ml.rock("gargoyle_stone", seed=66, base=(0.085, 0.082, 0.095), moss=(0.05, 0.065, 0.045), uv=(2, 3))
+                _M["stone"] = st
+            st = _M["stone"]
+            m = dict(m, hide=st, memb=st, horn=st, claw=st, mouth=st)
+            fx.append(("glow", v3(0, 0.62, 0.34), 0.10 + 0.10 * ss(t / 0.44), (1.0, 0.42, 0.08), 0.35 + 1.4 * ss(t / 0.44)))
+            fx.append(("motes", v3(0, 0.3, 0.1), 0.5, (0.62, 0.60, 0.58), 0.55, 11 + k))
+        else:
+            fl = max(0.0, 1.0 - (t - 0.44) / 0.22)
+            if fl > 0:
+                fx.append(("glow", v3(0, 0.30, 0.30), 0.55 + 0.7 * (1 - fl), (1.0, 0.55, 0.15), 2.4 * fl))
+                fx.append(("sparks", v3(0, 0.30, 0.30), int(10 + 26 * fl), (1.0, 0.62, 0.2), 40 + k))
+            fx.append(("motes", v3(0, 0.1, 0.1), 0.7, (0.62, 0.58, 0.55), 0.45 * (1 - unf), 31 + k))
     # ---- torso / pelvis / neck : one welded sweep
     spine = [v3(0, -0.30, -0.06), v3(0, -0.12, 0.0), v3(0, 0.12, 0.05), v3(0, 0.30, 0.08), v3(0, 0.44, 0.14)]
     out += tube(spine, [(0.115, 0.10), (0.17, 0.135), (0.215, 0.16), (0.17, 0.13), (0.078, 0.07)], m["hide"], segs=22, n=30, uv=(1, 1), up=(1, 0, 0))

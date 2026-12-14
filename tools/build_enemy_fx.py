@@ -86,15 +86,15 @@ def venom(t, hit=None, S=S):
     return tone(L)
 
 
-def axe(frame, n=8, hit=None):
+def axe(frame, n=8, hit=None, crimson=False):
     if hit is not None:
         h = w = S; c = S / 2; e = hit / 6.0
         L = np.zeros((h, w, 3), np.float32)
-        L += fx.starburst(h, w, c, c, 26 + 44 * e, 9, (1.0, 0.85, 0.55), 1.8 * (1 - e), rot=0.2, seed=2)
+        L += fx.starburst(h, w, c, c, 26 + 44 * e, 9, (1.0, 0.28, 0.14) if crimson else (1.0, 0.85, 0.55), 1.8 * (1 - e), rot=0.2, seed=2)
         L += fx.sparks(h, w, (c, c), 22, 1.4, (6, 40), (0, -1), (1.0, 0.8, 0.45), seed=hit + 5, i=1.6, cone=3.2)
         L += fx.glow_disc(h, w, c, c, 22 + 20 * e, (1.0, 0.7, 0.35), 0.9 * (1 - e) + 0.05)
         return tone(L)
-    m = enemy_biped.mats()
+    m = enemy_biped.crimson_mats() if crimson else enemy_biped.mats()
     ms = enemy_biped.axe_meshes(v3(0, 0, 0), (0, 1, 0), (1, 0, 0), m, length=0.95)
     a = 2 * math.pi * frame / n
     ms = [mm.transformed(xf(mat_rz(a), mat_t(0, -0.55, 0))) for mm in ms]
@@ -154,11 +154,13 @@ def make_fx(only=None):
     os.makedirs(FX_DIR, exist_ok=True)
     jp = os.path.join(FX_DIR, "enemy_fx.json")
     meta = json.load(open(jp)) if (only and os.path.exists(jp)) else {}
-    for name, fn in (("cantor_orb", orb), ("ember_bolt", ember), ("naga_venom", venom), ("reaver_axe", None), ("afrit_fireball", afrit_fire), ("wyvern_flame", wyvern_fire)):
+    for name, fn in (("cantor_orb", orb), ("ember_bolt", ember), ("naga_venom", venom), ("reaver_axe", None), ("crimson_axe", "crimson"), ("afrit_fireball", afrit_fire), ("wyvern_flame", wyvern_fire)):
         if only and name not in only:
             continue
         if fn is None:
             fl = [axe(i) for i in range(8)]; ht = [axe(0, hit=i) for i in range(6)]
+        elif fn == "crimson":
+            fl = [axe(i, crimson=True) for i in range(8)]; ht = [axe(0, hit=i, crimson=True) for i in range(6)]
         else:
             fl = [fn(i / 8.0) for i in range(8)]; ht = [fn(0.0, hit=i) for i in range(6)]
         Image.fromarray(np.concatenate(fl, 1), "RGBA").save(os.path.join(FX_DIR, f"fx_enemy_{name}.png"), optimize=True)
@@ -240,22 +242,22 @@ def sheets():
     # 23: turnarounds (8 view angles) per enemy
     cell = 190; hgt = 230
     sh = Image.new("RGB", (cell * 8 + 170, hgt * len(names) + 36), (24, 22, 34)); d = ImageDraw.Draw(sh)
-    d.text((12, 10), "FORSAKEN KINGDOM (v0.00.00.00.5) | MBSE CG FOUNDRY - Bestiary: 8-direction PBR sprite turnarounds (walk frame 2)", fill=(244, 214, 142))
+    d.text((12, 10), "FORSAKEN KINGDOM (v0.00.00.00.6) | MBSE CG FOUNDRY - Bestiary: 8-direction PBR sprite turnarounds (16-frame walk, frame 4)", fill=(244, 214, 142))
     for r, n in enumerate(names):
         d.text((10, 36 + r * hgt + 6), meta[n]["title"], fill=(244, 214, 142)); d.text((10, 36 + r * hgt + 22), f"HP {meta[n]['hp']}  {meta[n]['kind']}", fill=(170, 160, 150))
         for a in range(8):
-            im = frame(n, "walk", 2, a); bg = Image.new("RGBA", im.size, (46, 42, 62, 255)); bg.alpha_composite(im)
+            im = frame(n, "walk", 4, a); bg = Image.new("RGBA", im.size, (46, 42, 62, 255)); bg.alpha_composite(im)
             sc = min((cell - 8) / im.width, (hgt - 8) / im.height)
             bg = bg.resize((int(im.width * sc), int(im.height * sc)), Image.LANCZOS)
             sh.paste(bg.convert("RGB"), (170 + a * cell + (cell - bg.width) // 2, 36 + r * hgt + (hgt - bg.height) // 2))
     sh.save(os.path.join(ME.PREV, "23_enemy_turnarounds.png"), optimize=True)
     # 24: animation strips: walk(8) @ angle 1, attack(4), pain, death(6)
-    cw, chh = 150, 190
-    cols = 8 + 4 + 1 + 6
+    cw, chh = 104, 150
+    cols = 16 + 12 + 4 + 12
     sh = Image.new("RGB", (cw * cols, chh * len(names) + 36), (24, 22, 34)); d = ImageDraw.Draw(sh)
-    d.text((12, 10), "Animation strips: walk x8 | attack x4 | pain x1 | death x6   (angle 1 = front-left three-quarter, death = side view)", fill=(244, 214, 142))
+    d.text((12, 10), "Animation strips (v0.6): walk x16 | attack x12 | pain x4 | death x12   (angle 1 = front-left three-quarter, death = side view)", fill=(244, 214, 142))
     for r, n in enumerate(names):
-        ims = [frame(n, "walk", k, 1) for k in range(8)] + [frame(n, "attack", k, 1) for k in range(4)] + [frame(n, "pain", 0, 1)] + [frame(n, "death", 0, k) for k in range(6)]
+        ims = [frame(n, "walk", k, 1) for k in range(16)] + [frame(n, "attack", k, 1) for k in range(12)] + [frame(n, "pain", k, 1) for k in range(4)] + [frame(n, "death", 0, k) for k in range(12)]
         for c, im in enumerate(ims):
             bg = Image.new("RGBA", im.size, (46, 42, 62, 255)); bg.alpha_composite(im)
             sc = min((cw - 4) / im.width, (chh - 4) / im.height)

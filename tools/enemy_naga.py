@@ -35,7 +35,7 @@ def mats():
         bronze=ml.metal("naga_bronze", (0.55, 0.36, 0.13), rough=0.30, seed=82, dent=0.45, patina=(0.05, 0.25, 0.18)),
         gold=ml.metal("naga_gold", (0.86, 0.63, 0.19), rough=0.24, seed=83, dent=0.25),
         steel=ml.metal("naga_steel", (0.62, 0.68, 0.70), rough=0.22, seed=84, dent=0.3),
-        lining=ml.cloth("naga_hood_lining", (0.34, 0.14, 0.04), seed=85, uv=(3, 3)),
+        lining=ml.cloth("naga_hood_lining", (0.36, 0.030, 0.050), seed=85, uv=(3, 3)),
         eye=ml.flame_core("naga_eye", (1.0, 0.78, 0.1), 3.4),
         venom=ml.flame_core("naga_venom", (0.35, 1.0, 0.25), 2.8),
         fang=ml.wax("naga_fang", (0.8, 0.76, 0.6)),
@@ -167,9 +167,9 @@ def build_naga(anim, k, n):
     for i in range(nr):
         t = 0.12 + 0.88 * i / (nr - 1)
         for j, a in enumerate(ang):
-            Rr = 0.31 * (1.0 + 0.12 * math.cos(a * 1.2)) * t
-            lx = Rr * math.sin(a) * hood * (1.15 if abs(a) < 1.9 else 0.9); ly = Rr * math.cos(a) * 1.08 - 0.03
-            lz = -0.025 + 0.07 * t * t * (0.6 + 0.4 * hood) + 0.012 * math.sin(a * 6) * t
+            Rr = 0.29 * (1.0 + 0.12 * math.cos(a * 1.2)) * t * (1.0 - 0.17 * math.exp(-(a / 0.30) ** 2))      # top notch
+            lx = Rr * math.sin(a) * hood * (1.0 if abs(a) < 1.9 else 0.85); ly = Rr * math.cos(a) * 1.24 - 0.07            # tall teardrop fan
+            lz = -0.025 + 0.07 * t * t * (0.6 + 0.4 * hood) + 0.012 * math.sin(a * 6) * t - 0.07 * t * max(0.0, math.cos(a))
             G1[i, j] = C + Rhd @ v3(lx, ly, lz + 0.004); G2[i, j] = C + Rhd @ v3(lx, ly, lz - 0.006)
     out.append(grid_mesh(G1, m["lining"], uv=(2, 2), flip=True)); out.append(grid_mesh(G2, m["scales"], uv=(1, 1)))
     for a in (-1.7, -0.85, 0.0, 0.85, 1.7):

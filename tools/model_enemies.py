@@ -34,23 +34,44 @@ ANGLES = 8
 BUILDERS = {}
 BUILDERS.update(enemy_biped.BUILDERS); BUILDERS.update(enemy_flyers.BUILDERS); BUILDERS.update(enemy_naga.BUILDERS); BUILDERS.update(enemy_infernals.BUILDERS)
 
+
+def scaled(fn, sc):
+    """Whole-model scale (about the feet origin) incl. FX parameters - used for the elite / boss size classes."""
+    def b(anim, k, n):
+        ms, fxl = fn(anim, k, n); T = mat_s(sc)
+        ms = [m.transformed(T) for m in ms]; out = []
+        for f in fxl:
+            f = list(f); f[1] = tuple(np.asarray(f[1], float) * sc)
+            if f[0] in ("glow", "motes"): f[2] *= sc
+            elif f[0] == "flame": f[2] *= sc; f[3] *= sc
+            elif f[0] == "jet": f[2] *= sc; f[4] *= sc
+            out.append(tuple(f))
+        return ms, out
+    return b
+
+
+BUILDERS["crimson"] = scaled(BUILDERS["crimson"], 1.12)
+BUILDERS["wyvern"] = scaled(BUILDERS["wyvern"], 1.25)
+
 # name: (title, anim frame counts, view width m, y0, y1, elevation deg, gameplay stats)
 ANIMS = dict(walk=(16, True, 18), attack=(12, False, 16), pain=(4, False, 12), death=(12, False, 12), wake=(12, False, 12))   # v0.6: 16-frame loops
 STRIPS = ("death", "wake")      # single-view strips (death = side view, wake = front view)
 SPEC = {
-    "iron_reaver": dict(key="reaver", title="Iron Reaver", wm=3.30, y0=-0.17, y1=3.05, hp=120, speed=2.6, radius=0.55, height=2.2, kind="walker",
+    "iron_reaver": dict(key="reaver", title="Iron Reaver", wm=3.15, y0=-0.17, y1=2.72, hp=120, speed=2.6, radius=0.55, height=2.2, kind="walker",
                         attack="throw", proj="reaver_axe", dmg=(14, 22), melee=(8, 14), range=14.0, pain=0.35, eye=1.95),
-    "cobalt_revenant": dict(key="revenant", title="Cobalt Revenant", wm=3.00, y0=-0.14, y1=3.05, hp=90, speed=3.4, radius=0.45, height=2.0, kind="walker",
+    "cobalt_revenant": dict(key="revenant", title="Cobalt Revenant", wm=4.20, y0=-0.15, y1=2.85, hp=90, speed=3.4, radius=0.45, height=2.0, kind="walker",
                             attack="melee", proj=None, dmg=(16, 26), melee=(16, 26), range=2.6, pain=0.5, eye=1.75),
-    "hollow_cantor": dict(key="cantor", title="Hollow Cantor", wm=3.20, y0=-0.12, y1=2.55, hp=55, speed=1.8, radius=0.42, height=1.9, kind="floater",
+    "hollow_cantor": dict(key="cantor", title="Hollow Cantor", wm=3.00, y0=-0.12, y1=2.65, hp=55, speed=1.8, radius=0.42, height=1.9, kind="floater",
                           attack="cast", proj="cantor_orb", dmg=(9, 15), melee=None, range=18.0, pain=0.6, eye=1.55, hover=0.35),
-    "ember_gargoyle": dict(key="gargoyle", title="Ember Gargoyle", wm=3.3, y0=-0.05, y1=2.55, hp=40, speed=4.2, radius=0.4, height=1.4, kind="flier",
-                           attack="spit", proj="ember_bolt", dmg=(6, 11), melee=(5, 9), range=16.0, pain=0.7, eye=1.4, hover=1.1),
-    "chasm_naga": dict(key="naga", title="Chasm Naga", wm=2.8, y0=-0.05, y1=2.90, hp=75, speed=2.2, radius=0.55, height=1.9, kind="walker",
+    "ember_gargoyle": dict(key="gargoyle", title="Ember Gargoyle", wm=3.90, y0=-0.25, y1=2.60, hp=40, speed=4.2, radius=0.4, height=1.4, kind="flier",
+                           attack="spit", proj="ember_bolt", dmg=(6, 11), melee=(5, 9), range=16.0, pain=0.7, eye=1.4, hover=1.1, dormant=True),
+    "chasm_naga": dict(key="naga", title="Chasm Naga", wm=4.50, y0=-0.36, y1=2.90, hp=75, speed=2.2, radius=0.55, height=1.9, kind="walker",
                        attack="spit", proj="naga_venom", dmg=(8, 13), melee=(12, 20), range=12.0, pain=0.45, eye=1.55),
-    "basalt_afrit": dict(key="afrit", title="Basalt Afrit", wm=4.5, y0=-0.15, y1=2.75, ppm=120, hp=110, speed=3.4, radius=0.5, height=1.9, kind="flier",
+    "crimson_reaver": dict(key="crimson", title="Crimson Reaver", wm=3.70, y0=-0.19, y1=3.10, hp=240, speed=3.1, radius=0.62, height=2.45, kind="walker",
+                           attack="throw", proj="crimson_axe", burst=2, dmg=(16, 26), melee=(12, 20), range=17.0, pain=0.18, eye=2.2),
+    "basalt_afrit": dict(key="afrit", title="Basalt Afrit", wm=4.30, y0=-0.20, y1=3.05, ppm=135, hp=110, speed=3.4, radius=0.5, height=1.9, kind="flier",
                          attack="cast", proj="afrit_fireball", dmg=(10, 16), melee=(9, 15), range=17.0, pain=0.5, eye=1.5, hover=0.9, dormant=True, burst=1, ground_death=True),
-    "death_wyvern": dict(key="wyvern", title="Death Wyvern", wm=5.9, y0=-0.10, y1=3.15, ppm=96, hp=190, speed=3.0, radius=0.7, height=1.9, kind="flier",
+    "death_wyvern": dict(key="wyvern", title="Death Wyvern", wm=9.00, y0=-0.42, y1=4.00, ppm=100, hp=190, speed=3.0, radius=0.9, height=2.3, kind="flier",
                          attack="breath", proj="wyvern_flame", dmg=(6, 10), melee=(14, 22), range=20.0, pain=0.25, eye=1.5, hover=1.3, burst=3, ground_death=True),
 }
 LIGHTS = [dict(type="dir", dir=(0.50, -0.55, -0.66), color=(1.0, 0.84, 0.66), i=1.80, shadow=True),
@@ -142,7 +163,7 @@ def jobs_for(name):
             elif anim == "wake":
                 j.append((name, anim, k, n, 0))
             else:
-                for ang in range(ANGLES):
+                for ang in range(5):          # Doom/Build mirroring: views 5,6,7 are the flipped renders of 3,2,1
                     j.append((name, anim, k, n, ang))
     return j
 
@@ -161,6 +182,9 @@ def bake(names):
                 al = arr[..., 3] > 8
                 if al[0].any() or al[-1].any() or al[:, 0].any() or al[:, -1].any():
                     print(f"  CLIP {nm} {anim} k{k} a{ang}", flush=True)
+        for (an_, k_, a_), arr_ in list(res.items()):
+            if an_ not in STRIPS and a_ in (1, 2, 3):
+                res[(an_, k_, 8 - a_)] = np.ascontiguousarray(arr_[:, ::-1])
         cam, W, H, P = camera(name); s = SPEC[name]
         entry = dict(title=s["title"], ppm=s.get("ppm", PPM), frame_w=W, frame_h=H, ref_px=round(float(P((0, 0, 0))[1]), 2), anims={},
                      **{k_: v for k_, v in s.items() if k_ not in ("key", "title", "wm", "y0", "y1", "ppm")})
@@ -179,6 +203,25 @@ def bake(names):
         meta[name] = entry
         json.dump(meta, open(meta_p, "w"), indent=1)
         print(f"baked {name}: {len(js)} frames in {time.time() - t0:.0f}s", flush=True)
+
+
+def fit(names):
+    """Measure the true alpha extents (metres) over a representative set of frames in a roomy camera -> suggested wm / y0 / y1."""
+    for name in names:
+        s = SPEC[name]; keep = dict(s)
+        s["wm"] = keep["wm"] * 1.5; s["y0"] = keep["y0"] - 0.3; s["y1"] = keep["y1"] + 0.9
+        PPMn = s.get("ppm", PPM); cam, W, H, P = camera(name)
+        jobs = [(name, "walk", k, 16, a) for k in (0, 4, 8, 12) for a in (0, 2, 4)] + [(name, "attack", k, 12, a) for k in (2, 4, 7, 10) for a in (0, 1, 2)] + [(name, "death", k, 12, 2) for k in (0, 3)]
+        with Pool(3) as pool:
+            rs = pool.map(render_frame, jobs)
+        xs0 = W; xs1 = 0; ys0 = H; ys1 = 0
+        for _, _, _, _, arr in rs:
+            al = arr[..., 3] > 10; cols = np.where(al.any(0))[0]; rws = np.where(al.any(1))[0]
+            if len(cols): xs0 = min(xs0, cols[0]); xs1 = max(xs1, cols[-1]); ys0 = min(ys0, rws[0]); ys1 = max(ys1, rws[-1])
+        ym = (s["y0"] + s["y1"]) / 2
+        hw = max(abs(xs0 - W / 2), abs(xs1 - W / 2)) / PPMn
+        print(f"{name}: wm {2 * hw:.2f} (cur {keep['wm']})  y0 {ym - (ys1 - H / 2) / PPMn:.2f} (cur {keep['y0']})  y1 {ym - (ys0 - H / 2) / PPMn:.2f} (cur {keep['y1']})", flush=True)
+        SPEC[name] = keep
 
 
 def test(name, anim, ks, angles, out_path):
@@ -201,8 +244,10 @@ if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "bake":
         bake(sys.argv[2:] or list(SPEC))
+    elif cmd == "fit":
+        fit(sys.argv[2:] or list(SPEC))
     elif cmd == "test":
         name, anim = sys.argv[2], sys.argv[3]
         ks = [int(x) for x in sys.argv[4].split(",")]
         angs = [int(x) for x in sys.argv[5].split(",")] if len(sys.argv) > 5 else [0, 1, 2]
-        test(name, anim, ks, angs, sys.argv[6] if len(sys.argv) > 6 else "/app/.scratch/test.png")
+        test(name, anim, ks, angs, sys.argv[6] if len(sys.argv) > 6 else "/tmp/t/test.png")

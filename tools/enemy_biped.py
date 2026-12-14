@@ -38,6 +38,21 @@ def mats():
     return _M
 
 
+def crimson_mats():
+    """CRIMSON REAVER (elite): blood-lacquered plate with gold trim, ash-grey hide, black cloak, glowing blood-edge axes."""
+    if "crimson" in _M:
+        return _M["crimson"]
+    m = dict(mats())
+    m.update(iron=ml.metal("crimson_lacquer", (0.36, 0.024, 0.034), rough=0.30, seed=51, dent=0.8, patina=(0.55, 0.12, 0.02)),
+             bronze=m["gold"], ogre=ml.leather("crimson_hide", (0.34, 0.21, 0.18), seed=52, rough=0.6, uv=(2, 3)),
+             steel=ml.crystal("blood_edge", (1.0, 0.14, 0.07), i=2.0, seed=53),
+             eye_r=ml.flame_core("crimson_eye", (1.0, 0.10, 0.03), 4.5),
+             cape_r=ml.cloth("crimson_cloak_black", (0.060, 0.012, 0.034), seed=54, uv=(6, 6)),
+             horn=ml.wax("crimson_horn", (0.14, 0.11, 0.10)))
+    _M["crimson"] = m
+    return m
+
+
 # --------------------------------------------------------------------------------------------- shared motion
 def foot_track(p, stride, lift):
     """One foot over a gait cycle -> (z, y, pitch). Stance: heel-strike -> flat -> heel-off; swing: toe-off arc."""
@@ -145,8 +160,8 @@ def reaver_pose(anim, k, n, B):
     raise ValueError(anim)
 
 
-def build_reaver(anim, k, n):
-    m = mats(); B = reaver_biped()
+def build_reaver(anim, k, n, variant=None):
+    m = crimson_mats() if variant == "crimson" else mats(); B = reaver_biped()
     P, ex = reaver_pose(anim, k, n, B)
     J = B.solve(**P)
     out = skin_biped(J, B, dict(skin=m["ogre"], under=m["rust"], boot=m["boot"]), boot_s=1.35,
@@ -288,7 +303,8 @@ def shield_meshes(c, R, m):
 
 
 def revenant_cape(J, m, ph, amp, mat="cape", w=1.0, back=0.0, drop=1.0, rag=0.0):
-    rows, cols = 12, 9
+    """Cloth grid with travelling wave, layered pleats and a per-column jittered (ragged) hem."""
+    rows, cols = 16, 15
     G = np.zeros((rows, cols, 3)); Rc = J["Rc"]
     top = J["chest"] + Rc @ v3(0, 0.20, -0.15 - back)
     for r in range(rows):
@@ -296,8 +312,10 @@ def revenant_cape(J, m, ph, amp, mat="cape", w=1.0, back=0.0, drop=1.0, rag=0.0)
         for c in range(cols):
             u = c / (cols - 1) * 2 - 1
             wave = math.sin(2 * PI * ph - 1.6 * t) * amp * (t ** 1.2)
-            fold = 0.028 * math.sin(u * 7.0 + t * 2.0) * t
-            loc = v3(u * (0.26 + 0.14 * t) * w, -1.12 * t * drop - rag * 0.12 * t * math.sin(u * 9.0 + 3 * c) ** 2, -0.04 - 0.07 * t - fold - 0.06 * t * t * (1 - u * u))
+            pleat = (0.036 * math.sin(u * 6.5 + 0.8 + t * 1.6) + 0.017 * math.sin(u * 13.0 + 2.1 - t * 2.2)) * (0.25 + t)
+            jit = 0.5 + 0.5 * math.sin(c * 2.9 + 1.3) * math.cos(c * 1.7 + 0.4)
+            hem = 1.0 - rag * 0.17 * jit * (t ** 6) * (1.0 + 0.5 * abs(u))
+            loc = v3(u * (0.26 + 0.14 * t) * w * (1 - 0.05 * rag * jit * t ** 6), -1.12 * t * drop * hem, -0.04 - 0.07 * t - pleat - 0.06 * t * t * (1 - u * u))
             wl = loc + v3(0.04 * u * t * math.sin(2 * PI * ph - 1.0 * t) * amp * 4, 0, -wave - 0.05 * t * amp * 3 * (1 - u * u))
             blend = min(1.0, t * 1.25)
             G[r, c] = top + (Rc @ loc) * (1 - blend) + (J["Rp"] @ loc) * blend + v3(0, 0, wl[2] - loc[2]) + v3(wl[0] - loc[0], 0, 0)
@@ -438,4 +456,8 @@ def build_revenant(anim, k, n):
     return out, fx
 
 
-BUILDERS = dict(reaver=build_reaver, revenant=build_revenant)
+def build_crimson(anim, k, n):
+    return build_reaver(anim, k, n, "crimson")
+
+
+BUILDERS = dict(reaver=build_reaver, revenant=build_revenant, crimson=build_crimson)
