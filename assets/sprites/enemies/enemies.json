@@ -62,40 +62,41 @@
  "cobalt_revenant": {
   "title": "Cobalt Revenant",
   "ppm": 150.0,
-  "frame_w": 450,
-  "frame_h": 479,
-  "ref_px": 456.14,
+  "frame_w": 693,
+  "frame_h": 531,
+  "ref_px": 485.84,
   "anims": {
    "walk": {
     "file": "cobalt_revenant_walk.png",
-    "frames": 8,
+    "frames": 16,
     "angles": 8,
     "loop": true,
-    "fps": 9,
+    "fps": 18,
     "layout": "grid"
    },
    "attack": {
     "file": "cobalt_revenant_attack.png",
-    "frames": 4,
+    "frames": 12,
     "angles": 8,
     "loop": false,
-    "fps": 7,
-    "layout": "grid"
+    "fps": 16,
+    "layout": "grid",
+    "release": 0.34
    },
    "pain": {
     "file": "cobalt_revenant_pain.png",
-    "frames": 1,
+    "frames": 4,
     "angles": 8,
     "loop": false,
-    "fps": 1,
+    "fps": 12,
     "layout": "grid"
    },
    "death": {
     "file": "cobalt_revenant_death.png",
-    "frames": 6,
+    "frames": 12,
     "angles": 1,
     "loop": false,
-    "fps": 8,
+    "fps": 12,
     "layout": "strip"
    }
   },
